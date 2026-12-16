@@ -14,6 +14,7 @@ import {
   slots,
   state,
   time,
+  emailIssue,
 } from "../lib/model";
 const day = "2026-12-21";
 const zone = "Asia/Kolkata";
@@ -64,6 +65,15 @@ describe("availability", () => {
     cfg.notice = 48;
     cfg.horizon = 1;
     expect(invalid(cfg)).toBeTruthy();
+  });
+});
+describe("contact email", () => {
+  test("requires @ and a real domain ending", () => {
+    expect(emailIssue("anuragyadav")).toMatch(/including @/);
+    expect(emailIssue("anuragyadav@gmail")).toMatch(/\.com or \.in/);
+    expect(emailIssue("anurag@gmail.c")).toMatch(/valid email/);
+    expect(emailIssue("  name@brand.co.in  ")).toBe("");
+    expect(emailIssue("name@studio.com")).toBe("");
   });
 });
 describe("request lifecycle", () => {

@@ -3,6 +3,19 @@ import { addDays, format } from "date-fns";
 import { z } from "zod";
 export const minute = 60000,
   hour = 60 * minute;
+export function emailIssue(value: unknown) {
+  if (typeof value !== "string" || !value.trim())
+    return "Enter an email address.";
+  const email = value.trim();
+  const at = email.indexOf("@");
+  if (at <= 0 || email.lastIndexOf("@") !== at || !email.slice(at + 1))
+    return "Enter a complete email address, including @ and a domain such as .com or .in.";
+  if (!email.slice(at + 1).includes("."))
+    return "Add a domain ending such as .com or .in. For example, name@gmail.com.";
+  if (email.length > 150 || !z.regexes.email.test(email))
+    return "Enter a valid email address, like name@company.com or name@studio.in.";
+  return "";
+}
 export const days = [
   "Monday",
   "Tuesday",

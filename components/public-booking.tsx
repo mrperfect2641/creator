@@ -23,12 +23,16 @@ import {
   time,
   money,
   stamp,
+  emailIssue,
   type Workspace,
 } from "@/lib/model";
 import { Avatar, Brand, Button, Empty, FieldError } from "./ui";
 const schema = z.object({
   name: z.string().trim().min(2, "Enter your name").max(70),
-  handle: z.email("Enter a valid email"),
+  handle: z.string().superRefine((value, ctx) => {
+    const issue = emailIssue(value);
+    if (issue) ctx.addIssue(issue);
+  }),
   message: z.string().max(300),
 });
 export default function PublicBooking({ username }: { username: string }) {

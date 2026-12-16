@@ -39,10 +39,11 @@ import {
   stamp,
   state,
   conflict,
+  emailIssue,
   type Call,
 } from "@/lib/model";
 import { useApp, useWorkspace, copyLink, linkFor, report } from "@/lib/client";
-import { Button, Modal, Pop, Item, Avatar, Empty } from "./ui";
+import { Button, Modal, Pop, Item, Avatar, Empty, FieldError } from "./ui";
 
 export function BookingLink({ compact = false }: { compact?: boolean }) {
   const p = useWorkspace().profile!;
@@ -788,6 +789,7 @@ export function Bookings() {
       : c
         ? [c]
         : [];
+  const refund = cancel.reduce((s, x) => s + x.price, 0);
   const act: Act = async (kind, c) => {
     if (kind === "accept") {
       try {
@@ -943,12 +945,14 @@ export function Bookings() {
                 )}
               </div>
               {upcoming.some((x) => x.start > now) && (
-                <button
+                <Button
+                  variant="danger"
+                  size="sm"
                   className="cancel-all"
                   onClick={() => setDialog("cancelAll")}
                 >
                   Cancel all upcoming calls
-                </button>
+                </Button>
               )}
             </div>
             <div className="rail">
@@ -975,6 +979,7 @@ export function Bookings() {
       {c && dialog === "lobby" && <Lobby c={c} close={close} />}
       {["cancelAll", "cancel"].includes(dialog) && (
         <Modal
+          className="cancel-dialog"
           title={
             dialog === "cancelAll"
               ? "Cancel all upcoming calls?"
@@ -982,23 +987,40 @@ export function Bookings() {
           }
           close={close}
         >
-          <p className="muted">
-            {cancel.length} {cancel.length === 1 ? "call" : "calls"} ·{" "}
-            {money(cancel.reduce((s, x) => s + x.price, 0))} in demo refunds.
-            This cannot be undone.
-          </p>
-          {cancel.map((x) => (
-            <div key={x.id} className="line justify-between">
-              <strong>{x.name}</strong>
-              <small>
-                <When c={x} />
-              </small>
-            </div>
-          ))}
+          <div className="cancel-warning">
+            <AlertCircle size={18} />
+            <p>
+              <strong>This cannot be undone.</strong>
+              {cancel.length === 1 ? "This call" : cancel.length + " calls"}{" "}
+              will be removed from Upcoming. {money(refund)} is refunded in
+              this demo.
+            </p>
+          </div>
+          <ul className="cancel-list">
+            {cancel.map((x) => {
+              const today =
+                stamp(x.start, w.config.zone) === stamp(now, w.config.zone);
+              return (
+                <li key={x.id} className="cancel-call">
+                  <div className={"date-tile " + (today ? "today" : "")}>
+                    <small>
+                      {today ? "Today" : stamp(x.start, w.config.zone, "MMM")}
+                    </small>
+                    {stamp(x.start, w.config.zone, "d")}
+                  </div>
+                  <div className="min-w-0">
+                    <strong>{x.name}</strong>
+                    <p>
+                      {time(x.start, w.config.zone)} –{" "}
+                      {time(end(x), w.config.zone)} · {x.type} · {x.duration}{" "}
+                      min · {money(x.price)}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
           <div className="actions">
-            <Button variant="outline" onClick={close}>
-              Go back
-            </Button>
             <Button
               variant="danger"
               busy={busy}
@@ -1012,6 +1034,9 @@ export function Bookings() {
               }
             >
               Confirm cancellation
+            </Button>
+            <Button variant="outline" onClick={close}>
+              Go back
             </Button>
           </div>
         </Modal>
@@ -1189,6 +1214,7 @@ function Schedule({ close }: { close: () => void }) {
   const [index, setIndex] = useState(
     config.services.findIndex((s) => s.enabled),
   );
+  const [emailError, setEmailError] = useState("");
   const { type, duration, price } = config.services[index],
     { zone } = config;
   const choices = useMemo(() => {
@@ -1208,10 +1234,13 @@ function Schedule({ close }: { close: () => void }) {
         onSubmit={async (e) => {
           e.preventDefault();
           const fields = new FormData(e.currentTarget);
+          const issue = emailIssue(fields.get("email"));
+          setEmailError(issue);
+          if (issue) return;
           try {
             await mutate("schedule", {
               name: fields.get("name"),
-              handle: fields.get("email"),
+              handle: String(fields.get("email") ?? "").trim(),
               message: fields.get("message"),
               start: Number(fields.get("start")),
               type,
@@ -1232,7 +1261,19 @@ function Schedule({ close }: { close: () => void }) {
         </label>
         <label className="field">
           Contact email
-          <input type="email" required name="email" />
+          <input
+            type="email"
+            required
+            name="email"
+            autoComplete="email"
+            aria-invalid={emailError ? true : undefined}
+            onChange={() => setEmailError("")}
+            onInvalid={(e) => {
+              e.preventDefault();
+              setEmailError(emailIssue(e.currentTarget.value));
+            }}
+          />
+          <FieldError>{emailError}</FieldError>
         </label>
         <label className="field">
           Call type

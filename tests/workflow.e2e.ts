@@ -13,7 +13,7 @@ test("create account, crop, configure hours, publish, request, approve and sign 
   await button(page, "Join as a Creator").click();
   await page.getByLabel("Email", { exact: true }).fill("wrong");
   await button(page, "Continue with Email").click();
-  await expect(page.getByRole("alert")).toContainText("valid email");
+  await expect(page.getByRole("alert")).toContainText("including @");
   await page.getByLabel("Email", { exact: true }).fill(email);
   await button(page, "Continue with Email").click();
   await page.getByLabel("Password", { exact: true }).fill("test");
@@ -170,6 +170,12 @@ test("date conflict warning, copied schedule persistence, brand calls and remind
     await expect(page.locator(".upcoming")).toContainText("Kabir");
     await button(page, "Schedule a brand call").click();
     await page.getByLabel("Brand name").fill("Studio One");
+    await page.getByLabel("Contact email").fill("studio@gmail");
+    await button(page, "Schedule call").click();
+    await expect(page.getByRole("alert")).toContainText(".com or .in");
+    await page.getByLabel("Contact email").fill("studio");
+    await button(page, "Schedule call").click();
+    await expect(page.getByRole("alert")).toContainText("including @");
     await page.getByLabel("Contact email").fill("studio@example.com");
     await button(page, "Schedule call").click();
     await expect(page.locator(".upcoming")).toContainText("Studio One");

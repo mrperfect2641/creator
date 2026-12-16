@@ -1,7 +1,6 @@
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import Cropper, { type Area } from "react-easy-crop";
-import { z } from "zod";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -24,6 +23,7 @@ import {
   emptyProfile,
   websiteFonts,
   fontFamily,
+  emailIssue,
   type Profile as Creator,
   type Workspace,
 } from "@/lib/model";
@@ -180,8 +180,8 @@ function Auth({ close, token }: { close: () => void; token: string | null }) {
     setBusy(true);
     try {
       if (step === "email") {
-        if (!z.email().safeParse(email).success)
-          throw Error("Please enter a valid email address.");
+        const issue = emailIssue(email);
+        if (issue) throw Error(issue);
         next(
           (await api<{ exists: boolean }>("lookup", { email })).exists
             ? "login"

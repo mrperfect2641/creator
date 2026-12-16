@@ -17,6 +17,7 @@ import {
   invalid,
   minute,
   hour,
+  emailIssue,
 } from "@/lib/model";
 export const runtime = "nodejs";
 type Row = { email: string; password: string; data: string };
@@ -220,6 +221,11 @@ function processAction(
       });
     }
     const managed = action === "schedule";
+    const handle =
+      typeof input.handle === "string" ? input.handle.trim() : input.handle;
+    const issue = emailIssue(handle);
+    check(!issue, issue);
+    input.handle = handle;
     const details = z
       .object({
         brand: z.boolean().optional(),

@@ -723,13 +723,61 @@ h2 + .line {
   color: #e2e2e5;
 }
 .cancel-all {
-  font-size: 12px;
-  color: #bd333b;
-  margin: 20px 0;
-  font-weight: 530;
+  display: flex;
+  width: fit-content;
+  margin: 14px auto 0;
 }
-.cancel-all:hover {
-  text-decoration: underline;
+.cancel-dialog {
+  width: min(460px, calc(100vw - 30px));
+}
+.cancel-warning {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 14px 0 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fff1f1;
+  color: #9d242c;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.cancel-warning svg {
+  flex: none;
+  margin-top: 1px;
+}
+.cancel-warning strong {
+  display: block;
+  margin-bottom: 2px;
+  color: #8e1d24;
+}
+.cancel-list {
+  display: grid;
+  gap: 8px;
+  max-height: min(320px, 42dvh);
+  overflow: auto;
+}
+.cancel-call {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.cancel-call p {
+  margin-top: 2px;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+.cancel-dialog .actions {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.cancel-dialog .actions .btn {
+  width: 100%;
+  min-height: 42px;
 }
 .rail {
   display: grid;
