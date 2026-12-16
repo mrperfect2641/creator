@@ -1,0 +1,267 @@
+"use client";
+import { useState, useEffect, useMemo } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { DayPicker } from "react-day-picker";
+import { addDays, parseISO } from "date-fns";
+import {
+  Video,
+  Phone,
+  Globe2,
+  ArrowLeft,
+  Check,
+  ArrowRight,
+} from "lucide-react";
+import { motion } from "motion/react";
+import { api } from "@/lib/client";
+import {
+  dateKey,
+  fontFamily,
+  local,
+  slots,
+  time,
+  money,
+  stamp,
+  type Workspace,
+} from "@/lib/model";
+import { Avatar, Brand, Button, Empty, FieldError } from "./ui";
+const schema = z.object({
+  name: z.string().trim().min(2, "Enter your name").max(70),
+  handle: z.email("Enter a valid email"),
+  message: z.string().max(300),
+});
+export default function PublicBooking({ username }: { username: string }) {
+  const [brand, setBrand] = useState(false);
+  const [w, setW] = useState<Workspace>(),
+    [error, setError] = useState(""),
+    [index, setIndex] = useState(0),
+    [day, setDay] = useState<Date>(),
+    [start, setStart] = useState(0),
+    [done, setDone] = useState(false);
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({ resolver: zodResolver(schema) });
+  useEffect(() => {
+    api("public", { username })
+      .then((data) => {
+        setW(data);
+        setIndex(data.config.services.findIndex((s) => s.enabled));
+      })
+      .catch((e) => setError(e.message));
+  }, [username]);
+  const options = useMemo(() => {
+    if (!w) return [];
+    const cfg = w.config,
+      now = Date.now(),
+      today = parseISO(dateKey(local(now, cfg.zone)));
+    return Array.from({ length: cfg.horizon + 1 }, (_, i) => {
+      const date = addDays(today, i);
+      return {
+        date,
+        times: slots(
+          dateKey(date),
+          cfg,
+          cfg.services[index].duration,
+          w.calls,
+          now,
+        ),
+      };
+    });
+  }, [w, index]);
+  if (!w)
+    return (
+      <div className="loading">
+        <Brand />
+        {error || <span className="loader" />}
+      </div>
+    );
+  const p = w.profile!,
+    cfg = w.config,
+    zone = cfg.zone,
+    service = cfg.services[index];
+  const active =
+    options.find((o) => day && dateKey(day) === dateKey(o.date)) ||
+    options.find((o) => o.times.length);
+  const accent = { backgroundColor: p.color, color: "white" };
+  return (
+    <div
+      className="public-page"
+      style={{
+        fontFamily: fontFamily(p.font),
+      }}
+    >
+      <Brand />
+      <motion.main
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="public-box"
+      >
+        <section>
+          <Avatar name={p.first} src={p.photo} size={74} />
+          <h2 className="mt-4">
+            {p.first} {p.last}
+          </h2>
+          <p className="muted">@{p.username}</p>
+          <h1>Book a 1:1 call</h1>
+          <p className="muted">
+            Choose a time and send a request. {p.first} will confirm your
+            session.
+          </p>
+          {cfg.services.map(
+            (s, i) =>
+              s.enabled && (
+                <button
+                  disabled={done}
+                  key={s.type}
+                  className="service-choice"
+                  aria-pressed={i === index}
+                  style={i === index ? { borderColor: p.color } : {}}
+                  onClick={() => {
+                    setIndex(i);
+                    setStart(0);
+                    setDay(undefined);
+                    setError("");
+                  }}
+                >
+                  {s.type === "Video" ? <Video /> : <Phone />}
+                  <div className="grow">
+                    <strong>{s.type} call</strong>
+                    <p>{s.duration} minutes</p>
+                  </div>
+                  {money(s.price)}
+                </button>
+              ),
+          )}
+          <small className="flex gap-2 items-center mt-4">
+            <Globe2 size={15} />
+            {zone}
+          </small>
+        </section>
+        <section>
+          {done ? (
+            <div className="success">
+              <span style={accent}>
+                <Check />
+              </span>
+              <h2>Request sent</h2>
+              <p>
+                {stamp(start, zone, "EEEE, MMM d · h:mm a")} · {zone}
+              </p>
+              <p>
+                Your {service.type.toLowerCase()} call is waiting for approval.
+                Demo payment only.
+              </p>
+              <Button variant="outline" onClick={() => location.reload()}>
+                Request another time
+              </Button>
+            </div>
+          ) : start ? (
+            <>
+              <Button
+                variant="text"
+                onClick={() => {
+                  setStart(0);
+                  setError("");
+                }}
+              >
+                <ArrowLeft />
+                Choose another time
+              </Button>
+              <h2 className="my-4">
+                {stamp(start, zone, "EEE, MMM d · h:mm a")}
+              </h2>
+              <form
+                className="stack"
+                onSubmit={handleSubmit(async (data) => {
+                  try {
+                    await api("request", {
+                      username,
+                      brand,
+                      ...data,
+                      start,
+                      service: index,
+                      price: service.price,
+                      duration: service.duration,
+                      type: service.type,
+                    });
+                    setDone(true);
+                  } catch (e) {
+                    setError((e as Error).message);
+                  }
+                })}
+              >
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={brand}
+                    onChange={(e) => setBrand(e.target.checked)}
+                  />
+                  I’m booking for a brand
+                </label>
+                <label className="field">
+                  {brand ? "Brand name" : "Full name"}
+                  <input autoComplete="name" {...register("name")} />
+                  <FieldError>{errors.name?.message}</FieldError>
+                </label>
+                <label className="field">
+                  Email
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    {...register("handle")}
+                  />
+                  <FieldError>{errors.handle?.message}</FieldError>
+                </label>
+                <label className="field">
+                  Message (optional)
+                  <textarea rows={3} maxLength={300} {...register("message")} />
+                </label>
+                <p className="info">
+                  Demo payment of {money(service.price)}. You won’t be charged.
+                  The creator can see your name, email and message.
+                </p>
+                <FieldError>{error}</FieldError>
+                <Button type="submit" style={accent} busy={isSubmitting}>
+                  Request call
+                  <ArrowRight />
+                </Button>
+              </form>
+            </>
+          ) : active ? (
+            <>
+              <h2>Choose a date</h2>
+              <DayPicker
+                mode="single"
+                required
+                startMonth={options[0].date}
+                endMonth={options[options.length - 1].date}
+                defaultMonth={active.date}
+                disabled={options
+                  .filter((o) => !o.times.length)
+                  .map((o) => o.date)}
+                selected={active.date}
+                onSelect={setDay}
+              />
+              <h3>Available times</h3>
+              <div className="time-grid">
+                {active.times.map((t) => (
+                  <Button key={t} variant="outline" onClick={() => setStart(t)}>
+                    {time(t, zone)}
+                  </Button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <Empty
+              title="No times available"
+              note="Try a different call type or check back later."
+            />
+          )}
+        </section>
+      </motion.main>
+    </div>
+  );
+}

@@ -1,0 +1,106 @@
+"use client";
+import { useEffect, useState } from "react";
+import { MotionConfig, motion, AnimatePresence } from "motion/react";
+import { Toaster } from "sonner";
+import { useApp, type View, report } from "@/lib/client";
+import { Shell } from "@/components/shell";
+import { Bookings, Reminder } from "@/components/bookings";
+import { Settings } from "@/components/settings";
+import { Welcome, Profile, Customize } from "@/components/onboarding";
+import { Extras } from "@/components/extras";
+import { Brand, Button } from "@/components/ui";
+function current() {
+  const params = new URLSearchParams(location.search);
+  return (
+    params.has("reset") ? "welcome" : params.get("view") || "bookings"
+  ) as View;
+}
+export default function Page() {
+  const [ready, setReady] = useState(false),
+    [error, setError] = useState(false);
+  const { w, view, load } = useApp();
+  useEffect(() => {
+    let mounted = true;
+    function back() {
+      const dest = current(),
+        { guard, view } = useApp.getState();
+      if (guard && view !== dest) {
+        history.pushState({}, "", "/?view=" + view);
+        guard(dest);
+      } else useApp.setState({ view: dest });
+    }
+    load()
+      .then(() => {
+        if (mounted) {
+          back();
+          setReady(true);
+        }
+      })
+      .catch(() => setError(true));
+    let ticks = 0;
+    const timer = setInterval(() => {
+      useApp.setState({ now: Date.now() });
+      if (++ticks % 12 === 0 && !document.hidden) load().catch(() => {});
+    }, 1000);
+    const refresh = () => load().catch(report);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("popstate", back);
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("popstate", back);
+    };
+  }, [load]);
+  if (!ready)
+    return (
+      <div className="loading">
+        <Brand />
+        {error ? (
+          <Button onClick={() => location.reload()}>Retry connection</Button>
+        ) : (
+          <span className="loader" />
+        )}
+      </div>
+    );
+  const page =
+    !w || view === "welcome"
+      ? "welcome"
+      : !w.profile || view === "profile"
+        ? "profile"
+        : view;
+  const settings = page === "pricing" || page === "availability";
+  return (
+    <MotionConfig reducedMotion="user">
+      <Toaster position="bottom-center" richColors duration={4000} />
+      {page === "welcome" ? (
+        <Welcome />
+      ) : page === "profile" ? (
+        <Profile />
+      ) : page === "customize" ? (
+        <Customize />
+      ) : (
+        <Shell>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={settings ? "settings" : page}
+              initial={{ opacity: 0, y: 7 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -3 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+            >
+              {settings ? (
+                <Settings />
+              ) : page === "bookings" || page === "history" ? (
+                <Bookings />
+              ) : (
+                <Extras />
+              )}
+            </motion.div>
+          </AnimatePresence>
+          <Reminder />
+        </Shell>
+      )}
+    </MotionConfig>
+  );
+}
