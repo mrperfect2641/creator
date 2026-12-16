@@ -1,3 +1,4 @@
+import { Messages } from "./messages";
 import { useApp, useWorkspace, report } from "@/lib/client";
 import { state, stamp, money, time } from "@/lib/model";
 import { Button, Avatar, Empty } from "./ui";
@@ -10,6 +11,7 @@ export function Extras() {
     p = w.profile!,
     zone = w.config.zone;
 
+  if (view === "messages") return <Messages />;
   const done = w.calls.filter((c) => state(c, now) === "Completed");
   const pending = w.calls.filter((c) => state(c, now) === "Pending");
   const upcoming = w.calls
@@ -26,7 +28,7 @@ export function Extras() {
           : "evening") +
       ", " +
       p.first,
-    messages: "Messages",
+
     analytics: "Analytics",
     brands: "Brands & Work",
     wallet: "Wallet & Earnings",
@@ -86,30 +88,6 @@ export function Extras() {
             )}
           </section>
         </>
-      )}
-      {view === "messages" && (
-        <section className="panel">
-          <h2>Booking messages</h2>
-          {w.calls
-            .filter((c) => c.message)
-            .slice(0, 10)
-            .map((c) => (
-              <div key={c.id} className="line">
-                <Avatar name={c.name} src={c.photo} />
-                <div>
-                  <strong>{c.name}</strong>
-                  <p>{c.message}</p>
-                  {c.reply && <p>You · {c.reply}</p>}
-                </div>
-              </div>
-            ))}
-          {!w.calls.length && (
-            <Empty
-              title="No messages"
-              note="Fan messages will appear with booking requests."
-            />
-          )}
-        </section>
       )}
       {view === "brands" && (
         <section className="panel">

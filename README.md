@@ -21,6 +21,12 @@ Open [Bookings](http://localhost:3000) in a fresh browser session to explore Aan
 4. Open the bottom-left account menu and choose **Demo scenarios**. Try competing requests, the lobby and a late call. Restore the sample account to bring back the original schedule and requests. These actions affect the shared example account.
 5. For a clean start, choose **Landing page** from the account menu and register a separate email. Add a profile photo, personalize the website preview and set up bookings. This account has independent data.
 
+## Messages
+
+Open Messages to search booking conversations by name, handle or message text. Filter pending requests, star important threads and select the booking card to review a request or manage a call. Each booking has its own thread.
+
+Use **Private note** for reminders. Notes, stars and demo replies persist in the creator workspace and stay off the public calendar. Anyone using the same sample account can see them. **Send demo** records a reply locally. For bookings with an email address, the envelope opens a draft in your mail app. You decide whether to send it there.
+
 ## Local behavior
 
 - Email accounts use salted password hashes and HTTP-only session cookies. The local reset link is printed to the server console and expires after 15 minutes. Open that path on the running server.

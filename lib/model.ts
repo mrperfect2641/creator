@@ -110,6 +110,8 @@ export type Call = {
   duration: number;
   price: number;
   message: string;
+  starred?: boolean;
+  entries?: { kind: "note" | "reply"; text: string; at: number }[];
   status:
     | "Pending"
     | "Confirmed"

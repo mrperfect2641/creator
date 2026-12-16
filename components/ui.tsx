@@ -4,8 +4,8 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { twMerge } from "tailwind-merge";
 import { clsx } from "clsx";
-import { X, LoaderCircle } from "lucide-react";
-import { useEffect, type ReactNode, type ComponentProps } from "react";
+import { Check, ChevronDown, X, LoaderCircle } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode, type ComponentProps } from "react";
 const buttonVariants = cva("btn", {
   variants: {
     variant: {
@@ -21,6 +21,86 @@ const buttonVariants = cva("btn", {
   },
   defaultVariants: { variant: "default", size: "md" },
 });
+export function Select<T extends string | number>({
+  value,
+  onChange,
+  options,
+  label,
+  className,
+  align = "start",
+  icon,
+  disabled,
+}: {
+  value: T;
+  onChange: (value: T) => void;
+  options: { value: T; label: string }[];
+  label: string;
+  className?: string;
+  align?: "start" | "center" | "end";
+  icon?: ReactNode;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const current = options.find((option) => option.value === value);
+  function reveal() {
+    const node = list.current?.querySelector<HTMLElement>("[data-selected]");
+    if (!node || !list.current) return;
+    list.current.scrollTop =
+      node.offsetTop - list.current.clientHeight / 2 + node.clientHeight / 2;
+    node.focus({ preventScroll: true });
+  }
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
+        className={clsx("pick-trigger", className)}
+        aria-label={label}
+        disabled={disabled}
+      >
+        {icon}
+        <span>{current?.label ?? "Select"}</span>
+        <ChevronDown size={14} />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          className="pick-menu"
+          align={align}
+          sideOffset={6}
+          collisionPadding={12}
+          role="listbox"
+          aria-label={label}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            requestAnimationFrame(reveal);
+          }}
+        >
+          <div className="pick-options" ref={list}>
+            {options.map((option) => {
+              const selected = option.value === value;
+              return (
+                <button
+                  key={String(option.value)}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  data-selected={selected || undefined}
+                  className={selected ? "is-selected" : ""}
+                  onClick={() => {
+                    onChange(option.value);
+                    setOpen(false);
+                  }}
+                >
+                  <span>{option.label}</span>
+                  {selected && <Check size={16} />}
+                </button>
+              );
+            })}
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
 export function Button({
   variant,
   size,

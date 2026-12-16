@@ -362,7 +362,17 @@ function processAction(
     const c = w.calls.find((c) => c.id === input.id);
     check(c, "Booking unavailable.");
     const s = state(c, now);
-    if (action === "accept" || action === "decline") {
+    if (action === "star") {
+      c.starred = z.boolean().parse(input.starred);
+    } else if (action === "addEntry") {
+      const entry = z
+        .object({
+          kind: z.enum(["note", "reply"]),
+          text: z.string().trim().min(1).max(1000),
+        })
+        .parse(input);
+      (c.entries ??= []).push({ ...entry, at: now });
+    } else if (action === "accept" || action === "decline") {
       check(s === "Pending", "This request is no longer pending.");
       if (action === "accept") {
         check(

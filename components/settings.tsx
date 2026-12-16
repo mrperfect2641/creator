@@ -31,7 +31,7 @@ import {
   type Config,
   type Interval,
 } from "@/lib/model";
-import { Button, Modal, Pop, FieldError } from "./ui";
+import { Button, Modal, Pop, FieldError, Select } from "./ui";
 import { BookingLink } from "./bookings";
 
 type Update = (patch: Partial<Config>) => void;
@@ -496,16 +496,16 @@ function Rules({ cfg, update }: { cfg: Config; update: Update }) {
         ).map(([key, label, options, unit]) => (
           <label key={key}>
             {label}
-            <select
+            <Select
+              label={label}
+              align="end"
               value={cfg[key]}
-              onChange={(e) => update({ [key]: +e.target.value })}
-            >
-              {options.map((n) => (
-                <option value={n} key={n}>
-                  {n} {unit}
-                </option>
-              ))}
-            </select>
+              onChange={(n) => update({ [key]: n })}
+              options={options.map((n) => ({
+                value: n,
+                label: n + " " + unit,
+              }))}
+            />
           </label>
         ))}
         <Button variant="text" onClick={() => update(defaultRules)}>
@@ -562,16 +562,15 @@ function Pricing({ cfg, update }: { cfg: Config; update: Update }) {
             </label>
             <label className="field">
               Duration
-              <select
+              <Select
+                label="Duration"
                 value={service.duration}
-                onChange={(e) => edit({ duration: +e.target.value })}
-              >
-                {[15, 30, 45, 60, 90].map((n) => (
-                  <option value={n} key={n}>
-                    {n} min
-                  </option>
-                ))}
-              </select>
+                onChange={(duration) => edit({ duration })}
+                options={[15, 30, 45, 60, 90].map((n) => ({
+                  value: n,
+                  label: n + " min",
+                }))}
+              />
             </label>
             <label className="field">
               Price (₹)
@@ -653,21 +652,18 @@ export function Settings() {
           <p>Set when people can book you and what your calls cost.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="zone">
-            <Globe2 size={15} />
-            <select
-              aria-label="Timezone"
-              value={cfg.zone}
-              onChange={(e) => update({ zone: e.target.value })}
-            >
-              {zones.map((z) => (
-                <option key={z} value={z}>
-                  {z.replace("_", " ")}
-                  {z === "Asia/Kolkata" ? " (IST)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            className="zone"
+            label="Timezone"
+            icon={<Globe2 size={15} />}
+            value={cfg.zone}
+            onChange={(zone) => update({ zone })}
+            options={zones.map((z) => ({
+              value: z,
+              label:
+                z.replace("_", " ") + (z === "Asia/Kolkata" ? " (IST)" : ""),
+            }))}
+          />
           <Button
             disabled={saving || !!issue || (!dirty && w.ready)}
             onClick={() => save()}

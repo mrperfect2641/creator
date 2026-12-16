@@ -43,7 +43,16 @@ import {
   type Call,
 } from "@/lib/model";
 import { useApp, useWorkspace, copyLink, linkFor, report } from "@/lib/client";
-import { Button, Modal, Pop, Item, Avatar, Empty, FieldError } from "./ui";
+import {
+  Button,
+  Modal,
+  Pop,
+  Item,
+  Avatar,
+  Empty,
+  FieldError,
+  Select,
+} from "./ui";
 
 export function BookingLink({ compact = false }: { compact?: boolean }) {
   const p = useWorkspace().profile!;
@@ -703,9 +712,11 @@ function Details({ c, act, close }: { c: Call; act: Act; close: () => void }) {
         <>
           <h3>Decline reason</h3>
           <p>{c.reason}</p>
-          <blockquote>
-            {c.reply} {c.rebook && "Booking link included"}
-          </blockquote>
+          {(c.reply || c.rebook) && (
+            <blockquote>
+              {c.reply} {c.rebook && "Booking link included"}
+            </blockquote>
+          )}
         </>
       )}
       <div className="actions mt-auto">
@@ -755,33 +766,15 @@ function Details({ c, act, close }: { c: Call; act: Act; close: () => void }) {
     </Modal>
   );
 }
-export function Bookings() {
+export function useBookingDialogs() {
   const w = useWorkspace(),
-    { now, view, nav, mutate, busy } = useApp();
+    { now, mutate, busy } = useApp();
   const [dialog, setDialog] = useState(""),
-    [id, setId] = useState(""),
-    [query, setQuery] = useState(""),
-    [filter, setFilter] = useState("All");
+    [id, setId] = useState("");
   const close = () => setDialog("");
   const upcoming = w.calls
     .filter((c) => state(c, now) === "Confirmed")
     .sort((a, b) => a.start - b.start);
-  const [group, setGroup] = useState("All");
-  const pending = w.calls
-    .filter(
-      (c) =>
-        state(c, now) === "Pending" &&
-        (group === "All" || (group === "Brands" ? c.brand : !c.brand)),
-    )
-    .sort((a, b) => deadline(a) - deadline(b));
-  const past = w.calls
-    .filter(
-      (c) =>
-        !["Confirmed", "Pending"].includes(state(c, now)) &&
-        c.name.toLowerCase().includes(query.toLowerCase()) &&
-        (filter === "All" || filter === state(c, now)),
-    )
-    .sort((a, b) => b.start - a.start);
   const c = w.calls.find((c) => c.id === id);
   const cancel =
     dialog === "cancelAll"
@@ -804,6 +797,110 @@ export function Bookings() {
     setId(c.id);
     setDialog(kind);
   };
+  return {
+    act,
+    setDialog,
+    upcoming,
+    dialogs: (
+      <>
+        {" "}
+        {dialog === "schedule" && <Schedule close={close} />}
+        {c && dialog === "detail" && <Details c={c} act={act} close={close} />}
+        {c && dialog === "decline" && <Decline c={c} close={close} />}
+        {c && dialog === "lobby" && <Lobby c={c} close={close} />}
+        {["cancelAll", "cancel"].includes(dialog) && (
+          <Modal
+            className="cancel-dialog"
+            title={
+              dialog === "cancelAll"
+                ? "Cancel all upcoming calls?"
+                : "Cancel this call?"
+            }
+            close={close}
+          >
+            <div className="cancel-warning">
+              <AlertCircle size={18} />
+              <p>
+                <strong>This cannot be undone.</strong>
+                {cancel.length === 1
+                  ? "This call"
+                  : cancel.length + " calls"}{" "}
+                will be removed from Upcoming. {money(refund)} is refunded in
+                this demo.
+              </p>
+            </div>
+            <ul className="cancel-list">
+              {cancel.map((x) => {
+                const today =
+                  stamp(x.start, w.config.zone) === stamp(now, w.config.zone);
+                return (
+                  <li key={x.id} className="cancel-call">
+                    <div className={"date-tile " + (today ? "today" : "")}>
+                      <small>
+                        {today ? "Today" : stamp(x.start, w.config.zone, "MMM")}
+                      </small>
+                      {stamp(x.start, w.config.zone, "d")}
+                    </div>
+                    <div className="min-w-0">
+                      <strong>{x.name}</strong>
+                      <p>
+                        {time(x.start, w.config.zone)} –{" "}
+                        {time(end(x), w.config.zone)} · {x.type} · {x.duration}{" "}
+                        min · {money(x.price)}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="actions">
+              <Button
+                variant="danger"
+                busy={busy}
+                onClick={() =>
+                  mutate(dialog, { id, version: w.version })
+                    .then(() => {
+                      close();
+                      toast.success("Cancelled and refunded");
+                    })
+                    .catch(report)
+                }
+              >
+                Confirm cancellation
+              </Button>
+              <Button variant="outline" onClick={close}>
+                Go back
+              </Button>
+            </div>
+          </Modal>
+        )}
+      </>
+    ),
+  };
+}
+
+export function Bookings() {
+  const w = useWorkspace(),
+    { now, view, nav } = useApp();
+  const { act, setDialog, upcoming, dialogs } = useBookingDialogs();
+  const [query, setQuery] = useState(""),
+    [filter, setFilter] = useState("All");
+  const [group, setGroup] = useState("All");
+  const pending = w.calls
+    .filter(
+      (c) =>
+        state(c, now) === "Pending" &&
+        (group === "All" || (group === "Brands" ? c.brand : !c.brand)),
+    )
+    .sort((a, b) => deadline(a) - deadline(b));
+  const past = w.calls
+    .filter(
+      (c) =>
+        !["Confirmed", "Pending"].includes(state(c, now)) &&
+        c.name.toLowerCase().includes(query.toLowerCase()) &&
+        (filter === "All" || filter === state(c, now)),
+    )
+    .sort((a, b) => b.start - a.start);
   if (!w.ready) return <Setup />;
   return (
     <>
@@ -821,22 +918,19 @@ export function Bookings() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
-              <select
-                aria-label="Filter calls"
+              <Select
+                label="Filter calls"
                 value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              >
-                {[
+                onChange={setFilter}
+                options={[
                   "All",
                   "Completed",
                   "Missed",
                   "Cancelled",
                   "Declined",
                   "Expired",
-                ].map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
+                ].map((v) => ({ value: v, label: v }))}
+              />
             </div>
           </header>
           <section className="panel">
@@ -973,74 +1067,7 @@ export function Bookings() {
           </div>
         </>
       )}
-      {dialog === "schedule" && <Schedule close={close} />}
-      {c && dialog === "detail" && <Details c={c} act={act} close={close} />}
-      {c && dialog === "decline" && <Decline c={c} close={close} />}
-      {c && dialog === "lobby" && <Lobby c={c} close={close} />}
-      {["cancelAll", "cancel"].includes(dialog) && (
-        <Modal
-          className="cancel-dialog"
-          title={
-            dialog === "cancelAll"
-              ? "Cancel all upcoming calls?"
-              : "Cancel this call?"
-          }
-          close={close}
-        >
-          <div className="cancel-warning">
-            <AlertCircle size={18} />
-            <p>
-              <strong>This cannot be undone.</strong>
-              {cancel.length === 1 ? "This call" : cancel.length + " calls"}{" "}
-              will be removed from Upcoming. {money(refund)} is refunded in
-              this demo.
-            </p>
-          </div>
-          <ul className="cancel-list">
-            {cancel.map((x) => {
-              const today =
-                stamp(x.start, w.config.zone) === stamp(now, w.config.zone);
-              return (
-                <li key={x.id} className="cancel-call">
-                  <div className={"date-tile " + (today ? "today" : "")}>
-                    <small>
-                      {today ? "Today" : stamp(x.start, w.config.zone, "MMM")}
-                    </small>
-                    {stamp(x.start, w.config.zone, "d")}
-                  </div>
-                  <div className="min-w-0">
-                    <strong>{x.name}</strong>
-                    <p>
-                      {time(x.start, w.config.zone)} –{" "}
-                      {time(end(x), w.config.zone)} · {x.type} · {x.duration}{" "}
-                      min · {money(x.price)}
-                    </p>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="actions">
-            <Button
-              variant="danger"
-              busy={busy}
-              onClick={() =>
-                mutate(dialog, { id, version: w.version })
-                  .then(() => {
-                    close();
-                    toast.success("Cancelled and refunded");
-                  })
-                  .catch(report)
-              }
-            >
-              Confirm cancellation
-            </Button>
-            <Button variant="outline" onClick={close}>
-              Go back
-            </Button>
-          </div>
-        </Modal>
-      )}
+      {dialogs}
     </>
   );
 }
@@ -1215,6 +1242,7 @@ function Schedule({ close }: { close: () => void }) {
     config.services.findIndex((s) => s.enabled),
   );
   const [emailError, setEmailError] = useState("");
+  const [start, setStart] = useState<number | "">("");
   const { type, duration, price } = config.services[index],
     { zone } = config;
   const choices = useMemo(() => {
@@ -1223,6 +1251,13 @@ function Schedule({ close }: { close: () => void }) {
       dateKey(addDays(local(now, zone), i)),
     ).flatMap((d) => slots(d, config, duration, calls, now));
   }, [config, calls, zone, duration]);
+  useEffect(() => {
+    setStart((current) =>
+      typeof current === "number" && choices.includes(current)
+        ? current
+        : (choices[0] ?? ""),
+    );
+  }, [choices]);
   return (
     <Modal title="Schedule a brand call" close={close}>
       <p className="muted mb-5">
@@ -1277,27 +1312,44 @@ function Schedule({ close }: { close: () => void }) {
         </label>
         <label className="field">
           Call type
-          <select value={index} onChange={(e) => setIndex(+e.target.value)}>
-            {config.services.map(
-              (s, i) =>
-                s.enabled && (
-                  <option key={i} value={i}>
-                    {s.type} · {s.duration} min · {money(s.price)}
-                  </option>
-                ),
+          <Select
+            label="Call type"
+            value={index}
+            onChange={setIndex}
+            options={config.services.flatMap((s, i) =>
+              s.enabled
+                ? [
+                    {
+                      value: i,
+                      label:
+                        s.type +
+                        " · " +
+                        s.duration +
+                        " min · " +
+                        money(s.price),
+                    },
+                  ]
+                : [],
             )}
-          </select>
+          />
         </label>
         <label className="field">
           Available times
-          <select required name="start">
-            {!choices.length && <option value="">No times available</option>}
-            {choices.map((t) => (
-              <option key={t} value={t}>
-                {stamp(t, zone, "EEE, MMM d · h:mm a")}
-              </option>
-            ))}
-          </select>
+          <input type="hidden" name="start" value={start} />
+          <Select
+            label="Available times"
+            value={start}
+            onChange={setStart}
+            disabled={!choices.length}
+            options={
+              choices.length
+                ? choices.map((t) => ({
+                    value: t,
+                    label: stamp(t, zone, "EEE, MMM d · h:mm a"),
+                  }))
+                : [{ value: "" as const, label: "No times available" }]
+            }
+          />
         </label>
         <label className="field">
           Call notes (optional)

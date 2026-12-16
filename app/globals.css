@@ -1390,7 +1390,8 @@ blockquote {
 .slot,
 .add-slot,
 .edit-slot select,
-.time-trigger {
+.time-trigger,
+.pick-trigger {
   border: 1px solid #dddde2;
   border-radius: 7px;
   padding: 7px 9px;
@@ -1413,27 +1414,54 @@ blockquote {
   text-decoration: underline;
 }
 .edit-slot select,
-.time-trigger {
+.time-trigger,
+.pick-trigger {
   min-height: 30px;
   padding: 6px 8px;
 }
-.time-trigger {
+.time-trigger,
+.pick-trigger {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   background: white;
 }
-.time-trigger svg {
+.time-trigger svg,
+.pick-trigger svg {
   width: 14px;
   height: 14px;
   color: #6e6f78;
 }
-.time-trigger[data-state="open"] {
+.time-trigger[data-state="open"],
+.pick-trigger[data-state="open"] {
   border-color: #1c1c22;
 }
-.time-menu {
-  width: 188px;
-  padding: 6px 6px 0;
+.pick-trigger > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pick-trigger.zone {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  box-shadow: none;
+}
+.field .pick-trigger {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 40px;
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+.time-menu,
+.pick-menu {
+  width: max-content;
+  min-width: max(148px, var(--radix-popover-trigger-width));
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 6px;
   border: 1px solid #ececf1;
   border-radius: 14px;
   background: white;
@@ -1444,7 +1472,14 @@ blockquote {
   transform-origin: var(--radix-popover-content-transform-origin);
   animation: pop 0.17s ease-out;
 }
-.time-options {
+.time-menu {
+  width: 188px;
+  min-width: 0;
+  max-width: none;
+  padding-bottom: 0;
+}
+.time-options,
+.pick-options {
   position: relative;
   display: grid;
   gap: 2px;
@@ -1452,7 +1487,12 @@ blockquote {
   overflow: auto;
   padding-bottom: 6px;
 }
-.time-options button {
+.pick-options {
+  max-height: 320px;
+  padding-bottom: 2px;
+}
+.time-options button,
+.pick-options button {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1465,13 +1505,16 @@ blockquote {
   text-align: left;
   color: #1c1c22;
 }
-.time-options button:hover:not(:disabled) {
+.time-options button:hover:not(:disabled),
+.pick-options button:hover:not(:disabled) {
   background: #f6f6f8;
 }
-.time-options button.is-selected {
+.time-options button.is-selected,
+.pick-options button.is-selected {
   background: #f1f1f4;
 }
-.time-options button.is-selected svg {
+.time-options button.is-selected svg,
+.pick-options button.is-selected svg {
   width: 16px;
   height: 16px;
   color: #3a3a42;

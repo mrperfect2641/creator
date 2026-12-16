@@ -334,3 +334,71 @@ test("centered call details and navigation, side panel for pending fans", async 
   await page.locator("button.line").first().click();
   await centered();
 });
+
+test("messages inbox saves notes and stars, keeps entries private and opens bookings", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  await page.locator(".account").waitFor();
+  const post = (data: object) => page.request.post("/api", { data });
+  expect(
+    (await post({ action: "scenario", scenario: "reset" })).ok(),
+  ).toBeTruthy();
+  await page.goto("/?view=messages");
+  const rows = page.locator(".msg-row");
+  await expect(rows).toHaveCount(29);
+  await page.setViewportSize({ width: 1440, height: 850 });
+  const shot = (name: string) =>
+    page.screenshot({
+      path: info.outputPath(name + ".png"),
+      animations: "disabled",
+    });
+  await shot("inbox");
+  await button(page, "Pending").click();
+  await expect(rows).toHaveCount(2);
+  await rows.filter({ hasText: "Priya" }).click();
+  await button(page, "Star conversation").click();
+  await button(page, "Unstar conversation").waitFor();
+  await button(page, "Quick thanks").click();
+  await button(page, "Private note").click();
+  await page.locator(".msg-compose textarea").fill("Check wellness plan");
+  await button(page, "Save note").click();
+  await expect(page.getByRole("log")).toContainText("Check wellness plan");
+  await button(page, "Reply").click();
+  await button(page, "Send demo").click();
+  await expect(page.getByRole("log")).toContainText("Hi Priya");
+  const guest = await post({ action: "public", username: "aanya" });
+  expect(guest.ok()).toBeTruthy();
+  expect(await guest.text()).not.toMatch(/Check wellness plan|Hi Priya/);
+  await page.reload();
+  await button(page, "Starred").click();
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByRole("log")).toContainText("Check wellness plan");
+  await page.locator(".msg-booking").click();
+  await expect(page.getByRole("dialog")).toHaveClass(/drawer/);
+  await page.keyboard.press("Escape");
+  await button(page, "All").click();
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.getByLabel("Search messages").fill("ananya");
+    await expect(rows).toHaveCount(1);
+    await rows.click();
+    await expect(page.getByRole("log")).toContainText("weekly plan");
+    expect(
+      await page
+        .locator(".msg-thread")
+        .evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth &&
+            el.scrollHeight <= el.clientHeight,
+        ),
+    ).toBe(true);
+    await shot("messages-" + width);
+    await page.locator(".msg-booking").click();
+    await expect(page.getByRole("dialog")).toContainText("Confirmed");
+    await page.keyboard.press("Escape");
+    await button(page, "Back to messages").click();
+    await button(page, "Clear search").click();
+  }
+  await post({ action: "scenario", scenario: "reset" });
+});
