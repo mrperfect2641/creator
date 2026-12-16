@@ -1389,7 +1389,8 @@ blockquote {
 }
 .slot,
 .add-slot,
-.edit-slot select {
+.edit-slot select,
+.time-trigger {
   border: 1px solid #dddde2;
   border-radius: 7px;
   padding: 7px 9px;
@@ -1411,9 +1412,88 @@ blockquote {
 .copy-day:hover {
   text-decoration: underline;
 }
-.edit-slot select {
+.edit-slot select,
+.time-trigger {
   min-height: 30px;
-  padding: 6px;
+  padding: 6px 8px;
+}
+.time-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: white;
+}
+.time-trigger svg {
+  width: 14px;
+  height: 14px;
+  color: #6e6f78;
+}
+.time-trigger[data-state="open"] {
+  border-color: #1c1c22;
+}
+.time-menu {
+  width: 188px;
+  padding: 6px 6px 0;
+  border: 1px solid #ececf1;
+  border-radius: 14px;
+  background: white;
+  box-shadow:
+    0 12px 40px #17162518,
+    0 2px 8px #1716250a;
+  z-index: 70;
+  transform-origin: var(--radix-popover-content-transform-origin);
+  animation: pop 0.17s ease-out;
+}
+.time-options {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  max-height: 248px;
+  overflow: auto;
+  padding-bottom: 6px;
+}
+.time-options button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 510;
+  text-align: left;
+  color: #1c1c22;
+}
+.time-options button:hover:not(:disabled) {
+  background: #f6f6f8;
+}
+.time-options button.is-selected {
+  background: #f1f1f4;
+}
+.time-options button.is-selected svg {
+  width: 16px;
+  height: 16px;
+  color: #3a3a42;
+}
+.time-options button:disabled {
+  opacity: 1;
+  color: #c8c8d0;
+  cursor: default;
+}
+.time-options em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 500;
+  color: #b7b7c0;
+}
+.time-menu > p {
+  margin: 0 -6px;
+  border-top: 1px solid #eeeef2;
+  padding: 10px 14px 12px;
+  color: #9a9aa3;
+  font-size: 12px;
+  line-height: 1.35;
 }
 .edit-slot {
   gap: 4px;
@@ -1492,6 +1572,34 @@ blockquote {
 }
 .calendar-modal {
   width: min(466px, calc(100vw - 28px));
+  max-height: min(490px, 72dvh);
+  scrollbar-width: none;
+  scroll-behavior: auto;
+}
+.calendar-modal::-webkit-scrollbar {
+  display: none;
+}
+.calendar-modal .rdp-root {
+  width: 100%;
+  margin-inline: 0;
+}
+.calendar-modal .rdp-months,
+.calendar-modal .rdp-month {
+  width: 100%;
+  max-width: none;
+}
+.calendar-modal .rdp-month_caption {
+  justify-content: center;
+}
+.calendar-modal .rdp-month_grid {
+  width: 100%;
+  table-layout: fixed;
+}
+.calendar-modal .rdp-day {
+  width: auto;
+}
+.calendar-modal .rdp-day_button {
+  width: calc(100% - 8px);
 }
 .rdp-root {
   --rdp-accent-color: #1b1b21;
@@ -2169,9 +2277,8 @@ blockquote {
   .calendar-modal {
     padding: 15px;
   }
-  .calendar-modal .rdp-root {
-    --rdp-day-width: min(10.6vw, 42px);
-    --rdp-day_button-width: min(10vw, 39px);
+  .calendar-modal .rdp-day_button {
+    width: calc(100% - 4px);
   }
   .calendar-modal .actions {
     padding-top: 8px;

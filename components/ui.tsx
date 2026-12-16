@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { twMerge } from "tailwind-merge";
 import { clsx } from "clsx";
 import { X, LoaderCircle } from "lucide-react";
-import type { ReactNode, ComponentProps } from "react";
+import { useEffect, type ReactNode, type ComponentProps } from "react";
 const buttonVariants = cva("btn", {
   variants: {
     variant: {
@@ -58,6 +58,7 @@ export function Modal({
   hide = false,
   className = "",
   locked = false,
+  scrollHint = false,
 }: {
   title: string;
   children: ReactNode;
@@ -66,7 +67,69 @@ export function Modal({
   hide?: boolean;
   className?: string;
   locked?: boolean;
+  scrollHint?: boolean;
 }) {
+  useEffect(() => {
+    if (!scrollHint || matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    let cancel = false;
+    let frame = 0;
+    let el: HTMLElement | null = null;
+    const timers = new Set<number>();
+    const wait = (ms: number) =>
+      new Promise<void>((resolve) => {
+        const id = window.setTimeout(() => {
+          timers.delete(id);
+          resolve();
+        }, ms);
+        timers.add(id);
+      });
+    const glide = (to: number, ms: number) =>
+      new Promise<void>((resolve) => {
+        const node = el;
+        if (!node) return resolve();
+        const from = node.scrollTop;
+        const start = performance.now();
+        const tick = (now: number) => {
+          if (cancel) return resolve();
+          const t = Math.min(1, (now - start) / ms);
+          const eased = 1 - (1 - t) ** 3;
+          node.scrollTop = from + (to - from) * eased;
+          if (t < 1) frame = requestAnimationFrame(tick);
+          else resolve();
+        };
+        frame = requestAnimationFrame(tick);
+      });
+    const halt = () => {
+      cancel = true;
+    };
+    const run = async () => {
+      for (let i = 0; i < 20 && !el && !cancel; i++) {
+        el = document.querySelector<HTMLElement>(".calendar-modal");
+        if (!el) await wait(40);
+      }
+      if (!el || cancel) return;
+      el.addEventListener("wheel", halt, { passive: true });
+      el.addEventListener("touchstart", halt, { passive: true });
+      await wait(1000);
+      if (cancel) return;
+      const room = el.scrollHeight - el.clientHeight;
+      if (room < 16) return;
+      const dip = Math.min(room, 72);
+      for (let i = 0; i < 2 && !cancel; i++) {
+        await glide(dip, 280);
+        await glide(0, 245);
+      }
+    };
+    void run();
+    return () => {
+      cancel = true;
+      cancelAnimationFrame(frame);
+      timers.forEach((id) => window.clearTimeout(id));
+      el?.removeEventListener("wheel", halt);
+      el?.removeEventListener("touchstart", halt);
+    };
+  }, [scrollHint]);
   return (
     <Dialog.Root
       open

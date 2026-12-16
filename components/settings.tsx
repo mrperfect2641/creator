@@ -1,12 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { DayPicker, type DateRange } from "react-day-picker";
 import { parseISO } from "date-fns";
+import * as Popover from "@radix-ui/react-popover";
 import {
   ArrowLeft,
   Globe2,
   Plus,
   X,
   Check,
+  ChevronDown,
   Info,
   AlertTriangle,
   Phone,
@@ -37,27 +39,82 @@ function TimeSelect({
   value,
   change,
   label,
+  taken = [],
   finish = false,
 }: {
   value: number;
   change: (n: number) => void;
   label: string;
+  taken?: Interval[];
   finish?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const options = Array.from(
+    { length: 48 },
+    (_, i) => (i + (finish ? 1 : 0)) * 30,
+  );
+  const used = (m: number) =>
+    m !== value &&
+    taken.some(([a, b]) => (finish ? a < m && m <= b : a <= m && m < b));
+  function revealSelected() {
+    const node = list.current?.querySelector<HTMLElement>("[data-selected]");
+    if (!node || !list.current) return;
+    list.current.scrollTop =
+      node.offsetTop - list.current.clientHeight / 2 + node.clientHeight / 2;
+    node.focus({ preventScroll: true });
+  }
   return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(e) => change(+e.target.value)}
-    >
-      {Array.from({ length: 48 }, (_, i) => (i + (finish ? 1 : 0)) * 30).map(
-        (m) => (
-          <option value={m} key={m}>
-            {m === 1440 ? "Midnight" : clock(m)}
-          </option>
-        ),
-      )}
-    </select>
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger className="time-trigger" aria-label={label}>
+        {value === 1440 ? "Midnight" : clock(value)}
+        <ChevronDown size={14} />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          className="time-menu"
+          align="start"
+          sideOffset={6}
+          collisionPadding={12}
+          role="listbox"
+          aria-label={label}
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            requestAnimationFrame(revealSelected);
+          }}
+        >
+          <div className="time-options" ref={list}>
+            {options.map((m) => {
+              const busy = used(m);
+              const selected = m === value;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  data-selected={selected || undefined}
+                  disabled={busy}
+                  className={selected ? "is-selected" : busy ? "is-used" : ""}
+                  onClick={() => {
+                    change(m);
+                    setOpen(false);
+                  }}
+                >
+                  <span>{m === 1440 ? "Midnight" : clock(m)}</span>
+                  {selected ? (
+                    <Check size={16} />
+                  ) : (
+                    busy && <em>In use</em>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <p>Times already in your hours are greyed out.</p>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 function Week({ cfg, update }: { cfg: Config; update: Update }) {
@@ -123,12 +180,14 @@ function Week({ cfg, update }: { cfg: Config; update: Update }) {
                     <TimeSelect
                       label={days[i] + " start"}
                       value={a}
+                      taken={slots.filter((_, k) => k !== j)}
                       change={(n) => set([n, b])}
                     />
                     –
                     <TimeSelect
                       label={days[i] + " end"}
                       value={b}
+                      taken={slots.filter((_, k) => k !== j)}
                       finish
                       change={(n) => set([a, n])}
                     />
@@ -290,6 +349,7 @@ function Block({
       title="Add unavailable days"
       close={close}
       className="calendar-modal"
+      scrollHint
     >
       <p className="muted">
         Pick the days you’re unavailable. No one can book you on these days.
