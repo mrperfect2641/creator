@@ -9,6 +9,7 @@ import {
   CalendarClock,
   Wallet,
   GraduationCap,
+  BookOpen,
   ChevronsUpDown,
   ChevronRight,
   Menu,
@@ -128,6 +129,16 @@ export function Shell({ children }: { children: ReactNode }) {
                 {id === "brands" && w.ai && <b className="badge">2</b>}
               </button>
             ))}
+            {title === "More" && (
+              <a
+                href="/doc"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="nav-item"
+              >
+                <BookOpen /> Creator guide <ExternalLink size={14} />
+              </a>
+            )}
           </div>
         ))}
       </div>

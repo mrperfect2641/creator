@@ -1,8 +1,28 @@
+import { events, insights } from "./admin-insights";
 import { getPool } from "./auth";
 import { state, type Call } from "./model";
 import { z } from "zod";
 export const filter = z.object({
-  tab: z.enum(["Accounts", "Activity", "Bookings"]).default("Accounts"),
+  tab: z
+    .enum(["Accounts", "Activity", "Guide", "Bookings"])
+    .default("Accounts"),
+  days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(7),
+  zone: z
+    .string()
+    .max(80)
+    .refine((z) => {
+      try {
+        new Intl.DateTimeFormat("en", { timeZone: z });
+        return /^[a-zA-Z_+0-9/-]+$/.test(z);
+      } catch {
+        return false;
+      }
+    })
+    .default("UTC"),
+  chapter: z.string().max(90).default(""),
+  audience: z.enum(["All", "Creators", "Guests"]).default("All"),
+  page: z.string().max(80).default(""),
+  control: z.string().max(100).default(""),
   email: z.string().max(320).default(""),
   search: z.string().max(100).default(""),
   offset: z.number().int().min(0).max(10000000).default(0),
@@ -16,24 +36,8 @@ export async function report(q: z.infer<typeof filter>) {
   const pool = getPool(),
     now = Date.now(),
     day = 86400000;
-  const summary = (
-    await pool.query(
-      `SELECT count(*)::int AS accounts,
- count(*) FILTER(WHERE registered_at >= $1)::int AS signups,
- coalesce(sum(jsonb_array_length(data->'calls')),0)::int AS bookings,
- (SELECT count(DISTINCT email)::int FROM account_activity WHERE occurred >= $2) AS active,
- (SELECT count(*)::int FROM account_activity WHERE occurred >= $2 AND kind='Click') AS clicks
- FROM creators WHERE email<>'demo'`,
-      [now - 7 * day, now - day],
-    )
-  ).rows[0];
-  const popular = (
-    await pool.query(
-      `SELECT page,count(*)::int AS views FROM account_activity
- WHERE occurred >= $1 AND kind='Page' GROUP BY page ORDER BY views DESC,page LIMIT 5`,
-      [now - 7 * day],
-    )
-  ).rows as { page: string; views: number }[];
+  const overview = await insights(now, q.days, q.zone, q.email);
+  const activity = q.tab === "Activity" || q.tab === "Guide";
   const profile =
     "concat_ws(' ',c.data#>>'{profile,first}',c.data#>>'{profile,last}')";
   const common = `c.email<>'demo' AND ($1='' OR c.email=$1) AND
@@ -41,7 +45,7 @@ export async function report(q: z.infer<typeof filter>) {
   const params = [
     q.email,
     q.search.trim().replace(/^@/, ""),
-    q.from,
+    activity && q.from === 0 ? overview.start : q.from,
     q.to,
     q.offset,
   ];
@@ -62,17 +66,25 @@ export async function report(q: z.infer<typeof filter>) {
  WHERE a.email=c.email AND ${recent} ORDER BY occurred DESC,id DESC LIMIT 1) last_event ON true
  WHERE ${common} AND ((c.registered_at IS NULL AND $3::bigint=0) OR (${range("c.registered_at")}))
  ORDER BY occurred DESC NULLS LAST,c.registered_at DESC NULLS LAST,c.email`
-      : q.tab === "Activity"
+      : activity
         ? `SELECT ${name},a.id,a.occurred,a.kind,a.label,a.page,a.area,a.device,${ip}
- FROM account_activity a JOIN creators c USING(email) WHERE ${common} AND ${recent}
- AND ${range("a.occurred")} AND ($6='All' OR a.kind=$6) ORDER BY occurred DESC,id DESC`
+ FROM ${events} a LEFT JOIN creators c USING(email) WHERE
+ ((${common}) OR (a.email IS NULL AND $1='' AND $2='' AND $7='Guide'))
+ AND ${recent} AND ${range("a.occurred")} AND ($6='All' OR a.kind=$6)
+ AND ($7='Activity' OR a.page='Creator guide')
+ AND ($8='' OR a.area=$8)
+ AND ($9='All' OR ($9='Guests' AND a.email IS NULL) OR ($9='Creators' AND a.email IS NOT NULL))
+ AND ($10='' OR a.page=$10 OR ($10='workspace' AND a.page<>'Creator guide'))
+ AND ($11='' OR a.label=$11)
+ ORDER BY a.occurred DESC,a.id DESC`
         : `SELECT ${name}, b->>'id' AS id,b->>'name' AS guest,b->>'type' AS service,
  b->>'created' AS created,b->>'start' AS start,b->>'duration' AS duration,b->>'price' AS price,
  b->>'status' AS status,b->'joined' AS joined,b->'brand' AS brand
  FROM creators c CROSS JOIN LATERAL jsonb_array_elements(c.data->'calls') b
  WHERE ${common} AND ${range("(b->>'" + bookingDate + "')::bigint")}
  ORDER BY (b->>'${bookingDate}')::bigint DESC,c.email,b->>'id'`;
-  if (q.tab === "Activity") params.push(q.kind);
+  if (activity)
+    params.push(q.kind, q.tab, q.chapter, q.audience, q.page, q.control);
   const { rows } = await pool.query(sql + limit, params);
   if (q.tab === "Bookings")
     for (const r of rows) {
@@ -88,8 +100,7 @@ export async function report(q: z.infer<typeof filter>) {
       delete r.joined;
     }
   return {
-    summary,
-    popular,
+    overview,
     now,
     rows: rows.slice(0, 20),
     more: rows.length > 20,

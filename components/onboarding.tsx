@@ -76,6 +76,14 @@ function Landing({ open, signIn }: { open: () => void; signIn: () => void }) {
         <nav>
           <a href="#features">Features</a>
           <a href="#how">How it works</a>
+          <a
+            href="/doc"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden min-[940px]:inline"
+          >
+            Creator guide
+          </a>
           {!w && <button onClick={signIn}>Dashboard</button>}
           {testMode && <button onClick={demo}>View demo</button>}
         </nav>
@@ -116,6 +124,14 @@ function Landing({ open, signIn }: { open: () => void; signIn: () => void }) {
             Learn more
           </Button>
         </div>
+        <a
+          href="/doc"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-5 inline-block text-sm font-medium underline underline-offset-4 min-[940px]:hidden"
+        >
+          Read the creator guide
+        </a>
         <div id="features" className="landing-preview">
           <div className="browser-bar">
             <i />

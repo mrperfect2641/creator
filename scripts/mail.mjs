@@ -125,6 +125,9 @@ try {
         await pool.query("DELETE FROM account_activity WHERE occurred<$1", [
           Date.now() - 180 * 86400000,
         ]);
+        await pool.query("DELETE FROM guide_guest_activity WHERE occurred<$1", [
+          Date.now() - 180 * 86400000,
+        ]);
         nextSweep = Date.now() + 60000;
       }
       if (!(await deliver())) await sleep(1000);

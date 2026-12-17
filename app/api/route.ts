@@ -5,7 +5,7 @@ import {
   recordRequest,
 } from "@/lib/analytics-server";
 import { digest, getPool, session as issueSession, welcome } from "@/lib/auth";
-import { recordActivity } from "@/lib/activity-server";
+import { recordActivity, recordGuide } from "@/lib/activity-server";
 import { testing, validate, origin, emailOrigin } from "@/lib/database.mjs";
 import type { PoolClient } from "pg";
 import { promisify } from "node:util";
@@ -242,6 +242,10 @@ async function processAction(
           [id, now],
         )
       ).rows[0];
+  if (action === "guide") {
+    await recordGuide(db, req, session?.email, input);
+    return json({ ok: true });
+  }
   if (action === "activity") {
     check(session, "Sign in first.");
     await recordActivity(db, req, session.email, action, input);

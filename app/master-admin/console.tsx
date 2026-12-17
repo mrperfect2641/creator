@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import {
-  Activity,
-  CalendarDays,
-  Users,
+  BookOpen,
+  Monitor,
   MousePointer2,
+  CheckCircle2,
   LogOut,
   RefreshCw,
   ShieldCheck,
@@ -16,8 +16,10 @@ import {
 import { Brand, Button } from "@/components/ui";
 import type { Report } from "@/lib/admin-report";
 import "./console.css";
+import { OverviewPanel, type Drill } from "./overview";
+import { chapters } from "@/app/doc/chapters";
 
-const tabs = ["Accounts", "Activity", "Bookings"] as const;
+const tabs = ["Accounts", "Activity", "Guide", "Bookings"] as const;
 type Tab = (typeof tabs)[number];
 const initial = {
   tab: "Accounts" as Tab,
@@ -25,6 +27,11 @@ const initial = {
   search: "",
   date: "",
   scheduled: false,
+  days: 7,
+  chapter: "",
+  audience: "All",
+  page: "",
+  control: "",
   offset: 0,
   kind: "All",
 };
@@ -72,7 +79,13 @@ export default function Console() {
       const from = q.date ? start.getTime() : 0,
         to = q.date ? start.setDate(start.getDate() + 1) : undefined;
       try {
-        const res = await send({ action: "report", ...q, from, to });
+        const res = await send({
+          action: "report",
+          ...q,
+          from,
+          to,
+          zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        });
         if (stopped) return;
         if (res.status === 401) {
           clear();
@@ -165,9 +178,42 @@ export default function Console() {
         </section>
       </main>
     );
-  const { summary: s, popular, rows, more } = data;
+  const { overview, rows, more } = data;
+  const guide = q.tab === "Guide";
+  function drill(next: Drill) {
+    change({ ...initial, days: q.days, email: q.email, ...next });
+    document.querySelector(".opslist")?.scrollIntoView({ block: "start" });
+  }
+  const filtered = !!(
+    q.date ||
+    q.search ||
+    q.email ||
+    q.kind !== "All" ||
+    q.chapter ||
+    q.control ||
+    q.page ||
+    q.audience !== "All"
+  );
   const accounts = q.tab === "Accounts",
-    events = q.tab === "Activity";
+    events = q.tab === "Activity" || guide;
+  const focused = events && !!q.email;
+  const records = rows.reduce<typeof rows>((out, row) => {
+    const prev = out[out.length - 1];
+    if (
+      focused &&
+      row.kind === "Page" &&
+      prev?.kind === row.kind &&
+      prev.page === row.page &&
+      prev.area === row.area &&
+      prev.ip === row.ip &&
+      prev.device === row.device &&
+      prev.occurred - row.occurred <= 300000
+    ) {
+      prev.earliest = row.occurred;
+      prev.count = (prev.count || 1) + 1;
+    } else out.push({ ...row });
+    return out;
+  }, []);
   const dateLabel = accounts
     ? "Registration date"
     : events
@@ -185,7 +231,13 @@ export default function Console() {
         "Bookings",
       ]
     : events
-      ? ["Creator", "Event", "Page / area", "Device", "Time"]
+      ? [
+          ...(focused ? [] : [guide ? "Reader" : "Creator"]),
+          "Event",
+          guide ? "Chapter" : "Page / area",
+          "Device",
+          "Time",
+        ]
       : ["Creator", "Guest", "Service", "Booked on", "Scheduled for", "Status"];
   return (
     <main className="ops">
@@ -214,84 +266,85 @@ export default function Console() {
       <div className="opsbody">
         <div className="opstitle">
           <div>
-            <h1>Platform overview</h1>
+            <h1>
+              {q.email
+                ? (overview.email === q.email && overview.summary.creator) ||
+                  "Creator overview"
+                : "Platform overview"}
+            </h1>
+            {q.email && (
+              <button
+                className="op-toggle"
+                onClick={() => change({ email: "" })}
+              >
+                {q.email} <X size={14} /> All creators
+              </button>
+            )}
             <p>
               Updated {format(data.now)} ·{" "}
               {Intl.DateTimeFormat().resolvedOptions().timeZone}
             </p>
+          </div>
+          <div className="op-period">
+            {[7, 30, 90].map((days) => (
+              <button
+                key={days}
+                aria-pressed={days === q.days}
+                onClick={() => change({ days, date: "" })}
+              >
+                {days} days
+              </button>
+            ))}
           </div>
           <Button variant="outline" disabled={busy} onClick={refresh}>
             <RefreshCw className={busy ? "animate-spin" : ""} />
             Refresh
           </Button>
         </div>
-        <div className="opsmetrics">
-          {[
-            {
-              label: "Registered creators",
-              value: s.accounts,
-              info: "+" + s.signups + " in 7 days",
-              Icon: Users,
-            },
-            {
-              label: "Active creators",
-              value: s.active,
-              info: "Last 24 hours",
-              Icon: Activity,
-            },
-            {
-              label: "Control clicks",
-              value: s.clicks,
-              info: "Last 24 hours",
-              Icon: MousePointer2,
-            },
-            {
-              label: "Bookings",
-              value: s.bookings,
-              info: "All statuses · lifetime",
-              Icon: CalendarDays,
-            },
-          ].map(({ label, value, info, Icon }) => (
-            <section key={label}>
-              <Icon size={19} />
-              {label}
-              <b>{value.toLocaleString()}</b>
-              <small>{info}</small>
-            </section>
-          ))}
-        </div>
-        <section className="opspages">
-          <div>
-            <h2>Most viewed pages</h2>
-            <small>All creators · 7 days</small>
-          </div>
-          {popular.length ? (
-            popular.map((p) => (
-              <div key={p.page}>
-                <strong>{p.page}</strong> {p.views}
-                <div>
-                  <i
-                    style={{ width: (p.views / popular[0].views) * 100 + "%" }}
-                  />
-                </div>
-              </div>
-            ))
-          ) : (
-            <p>Page views will appear as creators use their workspace.</p>
-          )}
-        </section>
+        <OverviewPanel report={overview} drill={drill} />
         <section className="opslist">
           <div className="opstabs">
             {tabs.map((tab) => (
               <button
                 key={tab}
                 aria-pressed={tab === q.tab}
-                onClick={() => change({ tab, date: "", kind: "All" })}
+                onClick={() =>
+                  change({
+                    tab,
+                    date: "",
+                    kind: "All",
+                    chapter: "",
+                    page: "",
+                    control: "",
+                    audience: "All",
+                  })
+                }
               >
                 {tab}
               </button>
             ))}
           </div>
+          {guide && (
+            <div className="op-docs">
+              <div>
+                <strong>{overview.totals.readers}</strong> Creator readers
+              </div>
+              <div>
+                <strong>{overview.totals.guests}</strong> Guest sessions
+              </div>
+              <div>
+                <strong>{overview.totals.images}</strong> Screenshot opens
+              </div>
+              <div>
+                <strong>{overview.totals.checks}</strong> Steps checked
+              </div>
+              <small>
+                Last {overview.days} days ·{" "}
+                {overview.email ? "Selected creator" : "All readers"} · Guest
+                sessions are counted per browser tab.
+              </small>
+            </div>
+          )}
           <div className="opstools">
             {q.email ? (
               <Button variant="light" onClick={() => change({ email: "" })}>
@@ -299,14 +352,55 @@ export default function Console() {
                 <X />
               </Button>
             ) : (
-              <input
-                type="search"
-                aria-label="Search creators"
-                placeholder="Search name, handle or email"
-                value={q.search}
-                maxLength={100}
-                onChange={(e) => change({ search: e.target.value })}
-              />
+              q.audience !== "Guests" && (
+                <input
+                  type="search"
+                  aria-label="Search creators"
+                  placeholder="Search name, handle or email"
+                  value={q.search}
+                  maxLength={100}
+                  onChange={(e) => change({ search: e.target.value })}
+                />
+              )
+            )}
+            {guide && (
+              <>
+                {!q.email && (
+                  <select
+                    aria-label="Audience"
+                    value={q.audience}
+                    onChange={(e) =>
+                      change({ audience: e.target.value, search: "" })
+                    }
+                  >
+                    <option value="All">All readers</option>
+                    <option>Creators</option>
+                    <option>Guests</option>
+                  </select>
+                )}
+                <select
+                  aria-label="Guide chapter"
+                  value={q.chapter}
+                  onChange={(e) => change({ chapter: e.target.value })}
+                >
+                  <option value="">All chapters</option>
+                  {chapters.map((c) => (
+                    <option key={c.id}>{c.title}</option>
+                  ))}
+                </select>
+              </>
+            )}
+            {q.control && (
+              <Button variant="light" onClick={() => change({ control: "" })}>
+                {q.control}
+                <X />
+              </Button>
+            )}
+            {q.page && (
+              <Button variant="light" onClick={() => change({ page: "" })}>
+                {q.page}
+                <X />
+              </Button>
             )}
             {events && (
               <select
@@ -314,7 +408,10 @@ export default function Console() {
                 value={q.kind}
                 onChange={(e) => change({ kind: e.target.value })}
               >
-                {["All", "Click", "Page", "Action"].map((k) => (
+                {(guide
+                  ? ["All", "Click", "Page"]
+                  : ["All", "Click", "Page", "Action"]
+                ).map((k) => (
                   <option value={k} key={k}>
                     {k === "All" ? "All events" : k}
                   </option>
@@ -339,16 +436,16 @@ export default function Console() {
                 onChange={(e) => change({ date: e.target.value })}
               />
             </label>
-            {q.tab !== "Bookings" && (
+            {q.tab !== "Bookings" && q.audience !== "Guests" && (
               <Button variant="outline" onClick={() => setIps(!ips)}>
                 {ips ? <EyeOff /> : <Eye />}
                 {ips ? "Hide IPs" : "Show IPs"}
               </Button>
             )}
-            {(q.date || q.search || q.email || q.kind !== "All") && (
+            {filtered && (
               <Button
                 variant="ghost"
-                onClick={() => setQ({ ...initial, tab: q.tab })}
+                onClick={() => setQ({ ...initial, tab: q.tab, days: q.days })}
               >
                 Clear filters
               </Button>
@@ -357,116 +454,180 @@ export default function Console() {
           {error ? (
             <p role="alert">{error}</p>
           ) : (
-            <table aria-busy={busy}>
-              <thead>
-                <tr>
-                  {columns.map((c) => (
-                    <th key={c}>{c}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {!busy &&
-                  rows.map((r) => {
-                    const person = (
-                      <button
-                        className="opsuser"
-                        onClick={() =>
-                          change({
-                            email: r.email,
-                            search: "",
-                            tab: "Activity",
-                            date: "",
-                            kind: "All",
-                          })
-                        }
-                      >
-                        <strong>
-                          {r.name || r.username || "Profile incomplete"}{" "}
-                          <ArrowUpRight size={14} />
-                        </strong>
-                        <small>{r.email}</small>
-                        {r.username && <small>@{r.username}</small>}
-                      </button>
-                    );
-                    const ip = ips ? (
-                      <small>{r.ip || "IP unavailable"}</small>
-                    ) : null;
-                    const cells = accounts
-                      ? [
-                          person,
-                          <>
-                            {format(r.registered_at)}
-                            <small>
-                              {r.signup_method || "Unknown method"}
-                              {r.google ? " · Google linked" : ""}
-                            </small>
-                          </>,
-                          <>
-                            {format(r.occurred)}
-                            {ip}
-                          </>,
-                          <>
-                            {r.label || "—"}
-                            <small>{r.page}</small>
-                          </>,
-                          r.clicks,
-                          <button
-                            className="opslink"
-                            onClick={() =>
-                              change({
-                                tab: "Bookings",
-                                email: r.email,
-                                search: "",
-                                date: "",
-                              })
-                            }
-                          >
-                            {r.bookings} ↗
-                          </button>,
-                        ]
-                      : events
+            <>
+              <p className="op-caption">
+                {events
+                  ? (q.date
+                      ? "Events on " + q.date
+                      : "Events in the last " + q.days + " days") +
+                    (focused ? " · Repeat views grouped within 5 minutes" : "")
+                  : q.date
+                    ? dateLabel + " · " + q.date
+                    : "All dates"}{" "}
+                · Newest first{accounts ? " by last activity" : ""}
+              </p>
+              <table aria-busy={busy}>
+                <thead>
+                  <tr>
+                    {columns.map((c) => (
+                      <th key={c}>{c}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {!busy &&
+                    records.map((r) => {
+                      const person = !r.email ? (
+                        <strong>Guest reader</strong>
+                      ) : (
+                        <button
+                          className="opsuser"
+                          onClick={() =>
+                            change({
+                              email: r.email,
+                              search: "",
+                              tab: guide ? "Guide" : "Activity",
+                              audience: "All",
+                              date: "",
+                              kind: "All",
+                            })
+                          }
+                        >
+                          <strong>
+                            {r.name || r.username || "Profile incomplete"}{" "}
+                            <ArrowUpRight size={14} />
+                          </strong>
+                          <small>{r.email}</small>
+                          {r.username && <small>@{r.username}</small>}
+                        </button>
+                      );
+                      const ip =
+                        ips && r.email ? (
+                          <small>{r.ip || "IP unavailable"}</small>
+                        ) : null;
+                      const cells = accounts
                         ? [
                             person,
                             <>
-                              <span>{r.kind}</span>
-                              <small>{r.label}</small>
-                            </>,
-                            [r.page, r.area].filter(Boolean).join(" · ") || "—",
-                            <>
-                              {r.device}
-                              {ip}
-                            </>,
-                            format(r.occurred),
-                          ]
-                        : [
-                            person,
-                            <>
-                              {r.guest}
-                              <small>{r.brand ? "Brand" : "Fan"}</small>
-                            </>,
-                            <>
-                              {r.service} · {r.duration} min
+                              {format(r.registered_at)}
                               <small>
-                                ₹{Number(r.price).toLocaleString("en-IN")}
+                                {r.signup_method || "Unknown method"}
+                                {r.google ? " · Google linked" : ""}
                               </small>
                             </>,
-                            format(r.created),
-                            format(r.start),
-                            <span>{r.status}</span>,
-                          ];
-                    return (
-                      <tr key={r.email + (r.id || "")}>
-                        {cells.map((cell, i) => (
-                          <td key={columns[i]} data-label={columns[i]}>
-                            <div>{cell}</div>
-                          </td>
-                        ))}
-                      </tr>
-                    );
-                  })}
-              </tbody>
-            </table>
+                            <>
+                              {format(r.occurred)}
+                              {ip}
+                            </>,
+                            <>
+                              {r.label || "—"}
+                              <small>
+                                {r.page === "Creator guide" ? r.area : r.page}
+                              </small>
+                            </>,
+                            r.clicks,
+                            <button
+                              className="opslink"
+                              onClick={() =>
+                                change({
+                                  tab: "Bookings",
+                                  email: r.email,
+                                  search: "",
+                                  date: "",
+                                })
+                              }
+                            >
+                              {r.bookings} ↗
+                            </button>,
+                          ]
+                        : events
+                          ? [
+                              ...(focused ? [] : [person]),
+                              <div className="op-event" data-kind={r.kind}>
+                                <i>
+                                  {r.page === "Creator guide" ? (
+                                    <BookOpen />
+                                  ) : r.kind === "Page" ? (
+                                    <Monitor />
+                                  ) : r.kind === "Click" ? (
+                                    <MousePointer2 />
+                                  ) : (
+                                    <CheckCircle2 />
+                                  )}
+                                </i>
+                                <div>
+                                  <strong>
+                                    {r.kind === "Page" &&
+                                    r.page !== "Creator guide"
+                                      ? "Viewed page"
+                                      : r.kind === "Click" &&
+                                          r.page !== "Creator guide"
+                                        ? "Clicked " + r.label
+                                        : r.label}
+                                  </strong>
+                                  <small>
+                                    {r.page === "Creator guide"
+                                      ? "Creator guide"
+                                      : r.kind === "Action"
+                                        ? "Account action"
+                                        : r.kind === "Page"
+                                          ? "Workspace"
+                                          : "Control click"}
+                                    {r.count ? " · " + r.count + " views" : ""}
+                                  </small>
+                                </div>
+                              </div>,
+                              r.page === "Creator guide" ? (
+                                r.area
+                              ) : r.page ? (
+                                <>
+                                  {r.page.charAt(0).toUpperCase() +
+                                    r.page.slice(1)}
+                                  {r.area && <small>{r.area}</small>}
+                                </>
+                              ) : (
+                                "Account"
+                              ),
+                              <>
+                                {r.device}
+                                {ip}
+                              </>,
+                              <>
+                                {format(r.occurred)}
+                                {r.earliest && (
+                                  <small>First view {format(r.earliest)}</small>
+                                )}
+                              </>,
+                            ]
+                          : [
+                              person,
+                              <>
+                                {r.guest}
+                                <small>{r.brand ? "Brand" : "Fan"}</small>
+                              </>,
+                              <>
+                                {r.service} · {r.duration} min
+                                <small>
+                                  ₹{Number(r.price).toLocaleString("en-IN")}
+                                </small>
+                              </>,
+                              format(r.created),
+                              format(r.start),
+                              <span data-status={r.status}>{r.status}</span>,
+                            ];
+                      return (
+                        <tr key={String(r.email) + (r.id || "")}>
+                          {cells.map((cell, i) => (
+                            <td key={columns[i]} data-label={columns[i]}>
+                              <div>{cell}</div>
+                            </td>
+                          ))}
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </>
           )}
           {!error && (busy || !rows.length) && (
             <p className="opsblank">

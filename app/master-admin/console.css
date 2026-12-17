@@ -51,8 +51,7 @@
 .opstitle,
 .opstools,
 .opsfoot,
-.opstabs,
-.opspages {
+.opstabs {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -102,28 +101,6 @@
 }
 .opsmetrics section:first-child :is(svg, small) {
   color: #eeeaff;
-}
-.opspages {
-  padding: 22px;
-  gap: 28px;
-}
-.opspages > div:not(:first-child) {
-  flex: 1 1 100px;
-  text-transform: capitalize;
-}
-.opspages strong {
-  margin-right: 6px;
-}
-.opspages div div {
-  background: #eeebfa;
-  border-radius: 8px;
-  margin-top: 8px;
-}
-.opspages i {
-  display: block;
-  height: 6px;
-  border-radius: 8px;
-  background: #7756e4;
 }
 .opstabs {
   gap: 24px;
@@ -260,8 +237,7 @@
     margin-bottom: 7px;
   }
   .opstools,
-  .opsfoot,
-  .opspages {
+  .opsfoot {
     padding: 14px;
     gap: 10px;
   }
@@ -274,9 +250,7 @@
     justify-content: space-between;
     padding: 0 14px;
   }
-  .opspages > div:first-child {
-    width: 100%;
-  }
+
   .opsbody {
     padding-top: 22px;
   }
@@ -285,5 +259,367 @@
   }
   .opsbar .brand {
     font-size: 16px;
+  }
+}
+
+.op-period,
+.op-between,
+.op-stats,
+.op-status,
+.op-docs,
+.op-event,
+.op-panels h2,
+.op-status h2,
+.op-toggle,
+.op-total,
+.op-axis {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.opstitle > div:first-child {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.op-period {
+  padding: 4px;
+  background: #eaeaf2;
+  border-radius: 11px;
+  gap: 3px;
+}
+.op-period button {
+  font-size: 13px;
+  font-weight: 550;
+  border-radius: 8px;
+  color: #606273;
+  padding: 7px 12px;
+}
+.op-period button[aria-pressed="true"] {
+  background: white;
+  box-shadow: var(--shadow);
+  color: #522bb2;
+}
+.op-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.op-panels section {
+  display: flex;
+  flex-direction: column;
+  padding: 22px 24px 16px;
+}
+.op-between,
+.op-axis {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.op-between select {
+  font-size: 13px;
+  width: auto;
+  padding-block: 6px;
+  height: 34px;
+}
+.op-rank > small {
+  margin: 6px 0 10px;
+}
+.op-toggle,
+.op-stats .op-toggle {
+  color: #5f38ce;
+  font-weight: 600;
+  font-size: 13px;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.op-toggle:hover,
+.op-stats button:hover,
+.op-ranking button:hover {
+  color: #4c22b5;
+  text-decoration: underline;
+}
+.op-total b {
+  font-size: 28px;
+  letter-spacing: -0.045em;
+}
+.op-total {
+  margin-top: 10px;
+  gap: 12px;
+}
+.op-graph {
+  height: 132px;
+  display: flex;
+  position: relative;
+  margin: 20px 0 0 36px;
+  border-bottom: 1px solid var(--border);
+  background: repeating-linear-gradient(
+    to bottom,
+    #eeeef4 0px,
+    #eeeef4 1px,
+    transparent 1px,
+    transparent 33.333%
+  );
+}
+.op-high,
+.op-low {
+  position: absolute;
+  right: calc(100% + 9px);
+  color: var(--sub);
+  font-size: 11px;
+}
+.op-high {
+  top: -7px;
+}
+.op-low {
+  bottom: -6px;
+}
+.op-graph button {
+  flex: 1;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+}
+.op-graph i {
+  display: block;
+  width: 70%;
+  max-width: 42px;
+  min-height: 3px;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, #7351eb, #a196fb);
+  transition: height 0.25s;
+}
+.op-graph i[style="height: 0%;"] {
+  background: #dddbea;
+}
+.op-graph button:is(:hover, :focus) i {
+  background: #512cbb;
+}
+.op-graph strong,
+.op-graph p {
+  position: absolute;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.op-graph strong {
+  top: -28px;
+  transform: translateX(-50%);
+  background: #22202e;
+  color: white;
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.op-graph p {
+  top: 40%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  background: white;
+}
+.op-axis {
+  margin: 8px 0 14px 36px;
+}
+.op-axis small {
+  font-size: 11px;
+}
+.op-stats {
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  color: #636575;
+  font-size: 13px;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.op-stats b {
+  color: #191922;
+}
+.op-stats .op-toggle {
+  margin-left: auto;
+}
+.op-panels h2 svg,
+.op-status svg {
+  color: #6942de;
+}
+.op-ranking {
+  display: grid;
+  gap: 12px;
+  margin: 6px 0 18px;
+}
+.op-ranking button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  text-align: left;
+  font-weight: 500;
+  font-size: 13px;
+  text-transform: capitalize;
+}
+.op-ranking i,
+.op-ranking em {
+  display: block;
+  border-radius: 9px;
+  height: 6px;
+  background: #f1f0f7;
+  grid-column: 1/-1;
+}
+.op-ranking em {
+  background: #8263e7;
+}
+.op-ranking button:nth-child(2) em {
+  background: #4f92da;
+}
+.op-ranking button:nth-child(3) em {
+  background: #1caa94;
+}
+.op-ranking button:nth-child(4) em {
+  background: #eb9f4c;
+}
+.op-status {
+  padding: 17px 24px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+  font-size: 13px;
+}
+.op-status h2 {
+  font-size: 16px;
+}
+.op-status h2 small {
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.op-status i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e89831;
+  margin-right: 7px;
+}
+.op-status div:nth-of-type(2) i {
+  background: #4689d5;
+}
+.op-status div:nth-of-type(3) i {
+  background: #1fa484;
+}
+.op-status strong {
+  color: #137657;
+}
+.op-docs {
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  padding: 16px 22px;
+  background: #f8f6ff;
+  color: #544878;
+  font-size: 13px;
+}
+.op-docs strong {
+  font-size: 18px;
+  margin-right: 3px;
+  color: #5734b3;
+}
+.op-docs small {
+  width: 100%;
+  font-size: 12px;
+}
+.ops .op-caption {
+  padding: 0 22px 14px;
+  font-size: 12px;
+}
+.op-event i {
+  flex: none;
+  padding: 8px;
+  color: #6644cd;
+  background: #f2eeff;
+  border-radius: 9px;
+}
+.op-event svg {
+  width: 16px;
+  height: 16px;
+}
+.op-event[data-kind="Click"] i {
+  background: #eaf4ff;
+  color: #2366aa;
+}
+.op-event[data-kind="Action"] i,
+.ops td span:is([data-status="Confirmed"], [data-status="Completed"]) {
+  background: #e3f7ed;
+  color: #157452;
+}
+.ops td span[data-status="Pending"] {
+  background: #fff3da;
+  color: #a35300;
+}
+.ops
+  td
+  span:is(
+    [data-status="Missed"],
+    [data-status="Cancelled"],
+    [data-status="Declined"]
+  ) {
+  background: #ffedf0;
+  color: #a83149;
+}
+.ops .opstools select {
+  max-width: 100%;
+}
+.opsmetrics section:nth-child(3) svg {
+  color: #268379;
+}
+.opsmetrics section:nth-child(4) svg {
+  color: #2765b5;
+}
+@media (max-width: 1020px) {
+  .op-panels {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .op-panels section,
+  .op-status {
+    padding: 16px;
+  }
+  .op-between h2 {
+    font-size: 16px;
+  }
+  .op-panels .op-stats {
+    gap: 10px;
+  }
+  .opstitle > div:first-child {
+    width: 100%;
+  }
+  .op-period button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .opstabs {
+    padding: 0 12px;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .op-stats .op-toggle {
+    margin-left: 0;
+  }
+  .op-event i {
+    display: none;
+  }
+  .opsmetrics section {
+    padding: 13px;
+  }
+  .opsmetrics small {
+    font-size: 12px;
+  }
+  .op-graph p {
+    white-space: normal;
+    text-align: center;
+    width: 100%;
+  }
+  .opstools input[type="date"] {
+    max-width: 62%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .op-graph i {
+    transition: none;
   }
 }

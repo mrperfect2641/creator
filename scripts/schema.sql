@@ -34,3 +34,9 @@ CREATE TABLE IF NOT EXISTS account_activity(
 );
 CREATE INDEX IF NOT EXISTS activity_recent ON account_activity(occurred DESC,id DESC);
 CREATE INDEX IF NOT EXISTS activity_account ON account_activity(email,occurred DESC,id DESC);
+CREATE TABLE IF NOT EXISTS guide_guest_activity(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ visit text NOT NULL, occurred bigint NOT NULL,
+ kind text NOT NULL, label text NOT NULL, area text NOT NULL, device text NOT NULL
+);
+CREATE INDEX IF NOT EXISTS guide_guest_recent ON guide_guest_activity(occurred DESC,id DESC);
