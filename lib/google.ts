@@ -15,7 +15,7 @@ function config() {
   if (!id || !secret) return null;
   return {
     id,
-    client: new OAuth2Client(id, secret, origin + path + "/callback"),
+    client: new OAuth2Client(id, secret, origin() + path + "/callback"),
   };
 }
 function flow(req: NextRequest, value: string) {
@@ -27,7 +27,7 @@ function flow(req: NextRequest, value: string) {
   return { sid, state: derive("state"), nonce: derive("nonce") };
 }
 export async function startGoogle(req: NextRequest) {
-  if (req.headers.get("origin") !== origin)
+  if (req.headers.get("origin") !== origin())
     return new NextResponse(null, { status: 403 });
   const mode = req.nextUrl.searchParams.get("mode");
   if (!mode || !["signin", "signup", "link"].includes(mode))
@@ -65,19 +65,19 @@ export async function startGoogle(req: NextRequest) {
     path,
     httpOnly: true,
     sameSite: "lax",
-    secure: origin.startsWith("https:"),
+    secure: origin().startsWith("https:"),
     maxAge: 600,
   });
   return res;
 }
 function finish(view: string) {
-  const response = NextResponse.redirect(new URL("/?" + view, origin), 303);
+  const response = NextResponse.redirect(new URL("/?" + view, origin()), 303);
   response.headers.set("Cache-Control", "no-store");
   response.cookies.set(cookie, "", {
     path,
     maxAge: 0,
     httpOnly: true,
-    secure: origin.startsWith("https:"),
+    secure: origin().startsWith("https:"),
   });
   return response;
 }

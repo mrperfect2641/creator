@@ -100,7 +100,7 @@ async function processAction(
     const res = json({});
     res.cookies.set("creator_session", "out", {
       httpOnly: true,
-      secure: origin.startsWith("https:"),
+      secure: origin().startsWith("https:"),
       sameSite: "lax",
       path: "/",
       maxAge: testing ? 86400 : 0,
@@ -164,7 +164,7 @@ async function processAction(
       reset.email,
       "Your password was changed",
       "Your Creators.app password was reset. If you did not request this, reset your password immediately at " +
-        emailOrigin,
+        emailOrigin(),
     );
     const response = json({});
     response.cookies.delete("creator_session");
@@ -186,7 +186,7 @@ async function processAction(
         await queue(
           email,
           "Reset your Creators.app password",
-          emailOrigin,
+          emailOrigin(),
           rid,
         );
       }
@@ -396,7 +396,7 @@ async function processAction(
         "A new " +
           service.type.toLowerCase() +
           " call request is ready to review.\n\n" +
-          emailOrigin +
+          emailOrigin() +
           "/?view=bookings",
       );
     await save();
@@ -610,7 +610,7 @@ export async function POST(req: NextRequest) {
   if (
     req.headers.get("content-type")?.split(";")[0] !== "application/json" ||
     req.headers.get("sec-fetch-site") === "cross-site" ||
-    (site && site !== origin)
+    (site && site !== origin())
   )
     return new NextResponse(null, { status: 403 });
   let db: PoolClient | undefined;

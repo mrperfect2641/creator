@@ -7,13 +7,24 @@ import { CreatorPage } from "@/components/creator-page";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ username: string }> };
+async function loadRecord(username: string) {
+  const query = () =>
+    getPool().query(
+      `SELECT data->'profile' AS profile, data->'site' AS site, data->'ready' AS ready, data->'config'->'services' AS services FROM creators WHERE username=$1`,
+      [username.toLowerCase()],
+    );
+  try {
+    return await query();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (!/terminated|timeout|ECONNRESET|ECONNREFUSED/i.test(message)) throw error;
+    return query();
+  }
+}
 const readSite = cache(async (username: string) => {
   const {
     rows: [record],
-  } = await getPool().query(
-    `SELECT data->'profile' AS profile, data->'site' AS site, data->'ready' AS ready, data->'config'->'services' AS services FROM creators WHERE username=$1`,
-    [username.toLowerCase()],
-  );
+  } = await loadRecord(username);
   if (!record?.profile || !(record.site?.published ?? record.ready)) notFound();
   return pageData(
     profileSchema.parse(record.profile),

@@ -35,7 +35,8 @@ test("Google sign-up and repeat sign-in with simulated provider and local Postgr
   process.env.BOOKING_TEST = "1";
   process.env.GOOGLE_CLIENT_ID = "local-test";
   process.env.GOOGLE_CLIENT_SECRET = "local-test";
-  const { origin, testing } = require("../lib/database.mjs");
+  const { origin: currentOrigin, testing } = require("../lib/database.mjs");
+  const origin = currentOrigin();
   expect(testing).toBe(true);
   const {
     startGoogle,

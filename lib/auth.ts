@@ -22,7 +22,7 @@ export async function session(
   ]);
   response.cookies.set("creator_session", sid, {
     httpOnly: true,
-    secure: origin.startsWith("https:"),
+    secure: origin().startsWith("https:"),
     sameSite: "lax",
     path: "/",
     maxAge: seconds,
@@ -37,7 +37,7 @@ export async function welcome(db: PoolClient, email: string) {
       email,
       "Welcome to Creators.app",
       "Welcome to Creators.app!\n\nYour account is ready. Set up your profile, choose your call prices and publish your availability.\n\nOpen your workspace: " +
-        emailOrigin +
+        emailOrigin() +
         "\n\nIf you didn’t create this account, please contact support.",
     ],
   );
