@@ -8,7 +8,10 @@ const root = resolve(".data"),
   admin = join(root, "pg-admin");
 const bin = process.env.PG_BIN || "";
 const run = (name, args) =>
-  execFileSync(join(bin, name), args, { stdio: "inherit", windowsHide: true });
+  execFileSync(bin ? join(bin, name) : name, args, {
+    stdio: "inherit",
+    windowsHide: true,
+  });
 if (process.argv[2] === "stop") {
   run("pg_ctl", ["-D", dir, "stop", "-m", "fast"]);
   process.exit();

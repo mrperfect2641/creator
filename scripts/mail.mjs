@@ -9,8 +9,11 @@ const host = testing ? "127.0.0.1" : process.env.SMTP_HOST;
 const port = testing ? 2527 : Number(process.env.SMTP_PORT);
 const local =
   host === "127.0.0.1" && process.env.NODE_ENV !== "production" && !verify;
-const from = testing ? "test@example.test" : process.env.SMTP_FROM;
-const { SMTP_USER: user, SMTP_PASS: pass } = process.env;
+const from = testing
+  ? "test@example.test"
+  : process.env.EMAIL_FROM || process.env.SMTP_FROM;
+const user = process.env.SMTP_USERNAME;
+const pass = process.env.SMTP_PASSWORD;
 if (
   !host ||
   !port ||
@@ -22,7 +25,7 @@ if (
 const transport = nodemailer.createTransport({
   host,
   port,
-  secure: !local && process.env.SMTP_SECURE === "true",
+  secure: !local && port === 465,
   requireTLS: !local,
   ignoreTLS: local,
   auth: local ? undefined : { user, pass },
