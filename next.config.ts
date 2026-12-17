@@ -1,5 +1,27 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
+  poweredByHeader: false,
+  env: {
+    NEXT_PUBLIC_TEST_MODE:
+      process.env.NODE_ENV !== "production" && process.env.BOOKING_TEST === "1"
+        ? "yes"
+        : "no",
+  },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+          },
+        ],
+      },
+    ];
+  },
   distDir: process.env.BOOKING_TEST === "1" ? ".next-test" : ".next",
   devIndicators: false,
   agentRules: false,

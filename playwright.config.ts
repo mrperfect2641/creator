@@ -13,7 +13,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "npm run dev -- --hostname 127.0.0.1 --port 3037",
+    command: "npm run db:migrate && npm run dev:test",
     url: "http://127.0.0.1:3037",
     env: { BOOKING_TEST: "1" },
     reuseExistingServer: false,

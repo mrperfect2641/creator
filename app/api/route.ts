@@ -1,6 +1,14 @@
-import { DatabaseSync } from "node:sqlite";
-import { mkdirSync } from "node:fs";
-import { randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
+import { createPool, testing, validate, origin } from "@/lib/database.mjs";
+import type { Pool, PoolClient } from "pg";
+import { promisify } from "node:util";
+import {
+  randomUUID,
+  randomBytes,
+  createHash,
+  createHmac,
+  scrypt,
+  timingSafeEqual,
+} from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import {
@@ -20,36 +28,17 @@ import {
   emailIssue,
 } from "@/lib/model";
 export const runtime = "nodejs";
-type Row = { email: string; password: string; data: string };
-const globals = globalThis as typeof globalThis & { bookingsDB?: DatabaseSync };
-function database() {
-  if (!globals.bookingsDB) {
-    mkdirSync(".data", { recursive: true });
-    const db = new DatabaseSync(
-      process.env.BOOKING_TEST === "1"
-        ? ".data/test.sqlite"
-        : ".data/creators.sqlite",
-    );
-    db.exec(
-      "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000; CREATE TABLE IF NOT EXISTS creators(email TEXT PRIMARY KEY,password TEXT,username TEXT UNIQUE,data TEXT); CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,email TEXT,expires INTEGER); CREATE TABLE IF NOT EXISTS resets(id TEXT PRIMARY KEY,email TEXT,expires INTEGER)",
-    );
-    const data = newWorkspace(true);
-    data.calls = samples(Date.now());
-    db.prepare("INSERT OR IGNORE INTO creators VALUES(?,?,?,?)").run(
-      "demo",
-      "",
-      "aanya",
-      JSON.stringify(data),
-    );
-    globals.bookingsDB = db;
-  }
-  return globals.bookingsDB;
-}
+type Row = { email: string; password: string; data: Workspace };
+const globals = globalThis as typeof globalThis & { bookingPool?: Pool };
+class InputError extends Error {}
 function check(ok: unknown, message: string): asserts ok {
-  if (!ok) throw Error(message);
+  if (!ok) throw new InputError(message);
 }
-function hash(password: string, salt = randomUUID() as string) {
-  return salt + ":" + scryptSync(password, salt, 32).toString("hex");
+const digest = (s: string) => createHash("sha256").update(s).digest("hex");
+const derive = promisify(scrypt);
+async function hash(password: string, salt: string = randomUUID()) {
+  const key = (await derive(password, salt, 32)) as Buffer;
+  return salt + ":" + key.toString("hex");
 }
 const passwordRule = z
   .string()
@@ -60,35 +49,52 @@ const passwordRule = z
   .regex(/[^\w\s]|_/);
 const json = (obj: unknown) =>
   NextResponse.json(obj, { headers: { "Cache-Control": "no-store" } });
-function processAction(
+async function processAction(
   req: NextRequest,
   input: Record<string, unknown>,
-  db: DatabaseSync,
+  db: PoolClient,
 ) {
-  // Keep the final slot check and the write in the same SQLite transaction.
   const now = Date.now(),
-    action = input.action;
-  const id = req.cookies.get("creator_session")?.value || "";
-  const session = db
-    .prepare("SELECT email FROM sessions WHERE id=? AND expires>?")
-    .get(id, now);
-  const byEmail = (email: string) =>
-    db.prepare("SELECT * FROM creators WHERE email=?").get(email) as
-      Row | undefined;
-  const byName = (name: string) =>
-    db.prepare("SELECT * FROM creators WHERE username=?").get(name) as
-      Row | undefined;
-  function login(email: string) {
-    const sid = randomUUID();
-    db.prepare("DELETE FROM sessions WHERE id=? OR expires<?").run(id, now);
-    db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
-      sid,
+    action = z.string().parse(input.action);
+  const id = digest(req.cookies.get("creator_session")?.value || "");
+  const byEmail = async (email: string, lock = false) =>
+    (
+      await db.query<Row>(
+        "SELECT * FROM creators WHERE email=$1" + (lock ? " FOR UPDATE" : ""),
+        [email],
+      )
+    ).rows[0];
+  const byName = async (name: string, lock = false) =>
+    (
+      await db.query<Row>(
+        "SELECT * FROM creators WHERE username=$1" +
+          (lock ? " FOR UPDATE" : ""),
+        [name],
+      )
+    ).rows[0];
+  async function queue(
+    recipient: string,
+    subject: string,
+    body: string,
+    reset: string | null = null,
+  ) {
+    await db.query(
+      "INSERT INTO mail_queue(id,recipient,subject,body,reset_id) VALUES($1,$2,$3,$4,$5)",
+      [randomUUID(), recipient, subject, body, reset],
+    );
+  }
+  async function login(email: string) {
+    const sid = randomBytes(32).toString("hex");
+    await db.query("DELETE FROM sessions WHERE id=$1", [id]);
+    await db.query("INSERT INTO sessions VALUES($1,$2,$3)", [
+      digest(sid),
       email,
       now + 30 * 24 * hour,
-    );
-    const res = json(JSON.parse(byEmail(email)!.data));
+    ]);
+    const res = json((await byEmail(email)).data);
     res.cookies.set("creator_session", sid, {
       httpOnly: true,
+      secure: origin.startsWith("https:"),
       sameSite: "lax",
       path: "/",
       maxAge: 30 * 86400,
@@ -96,102 +102,160 @@ function processAction(
     return res;
   }
   if (action === "logout") {
-    db.prepare("DELETE FROM sessions WHERE id=?").run(id);
+    await db.query("DELETE FROM sessions WHERE id=$1", [id]);
     const res = json({});
     res.cookies.set("creator_session", "out", {
       httpOnly: true,
+      secure: origin.startsWith("https:"),
       sameSite: "lax",
       path: "/",
+      maxAge: testing ? 86400 : 0,
     });
     return res;
   }
-  if (action === "demo" || (action === "load" && !id)) return login("demo");
-  if (action === "phone") {
+  if (
+    testing &&
+    (action === "demo" ||
+      (action === "load" && !req.cookies.has("creator_session")))
+  ) {
+    const w = newWorkspace(true);
+    w.calls = samples(now);
+    await db.query(
+      "INSERT INTO creators VALUES('demo','','aanya',$1) ON CONFLICT DO NOTHING",
+      [w],
+    );
+    return login("demo");
+  }
+  if (testing && action === "phone") {
     check(
       /^\d{10}$/.test(String(input.mobile)) && input.code === "482916",
       "That code didn’t match. Try again.",
     );
     const name = "phone-" + input.mobile;
-    if (!byEmail(name))
-      db.prepare("INSERT INTO creators VALUES(?,?,NULL,?)").run(
-        name,
-        "",
-        JSON.stringify(newWorkspace()),
-      );
+    await db.query(
+      "INSERT INTO creators VALUES($1,'',NULL,$2) ON CONFLICT DO NOTHING",
+      [name, newWorkspace()],
+    );
     return login(name);
   }
   if (action === "reset") {
-    const token = z.string().uuid().parse(input.token);
-    const reset = db
-      .prepare("SELECT email FROM resets WHERE id=? AND expires>?")
-      .get(token, now);
-    check(reset, "This link has expired. Request another reset.");
-    db.prepare("UPDATE creators SET password=? WHERE email=?").run(
-      hash(passwordRule.parse(input.password)),
-      reset.email,
+    const token = z.string().max(110).parse(input.token);
+    const [rid] = token.split(".");
+    const expected =
+      rid +
+      "." +
+      createHmac("sha256", process.env.RESET_SECRET!).update(rid).digest("hex");
+    const invalid = "This link is invalid or expired. Request another reset.";
+    check(
+      z.uuid().safeParse(rid).success &&
+        timingSafeEqual(
+          Buffer.from(digest(token)),
+          Buffer.from(digest(expected)),
+        ),
+      invalid,
     );
-    db.prepare("DELETE FROM resets WHERE email=?").run(reset.email);
-    db.prepare("DELETE FROM sessions WHERE email=?").run(reset.email);
-    return login(String(reset.email));
+    const reset = (
+      await db.query(
+        "DELETE FROM resets WHERE id=$1 AND expires>$2 RETURNING email",
+        [rid, now],
+      )
+    ).rows[0];
+    check(reset, invalid);
+    await db.query("UPDATE creators SET password=$1 WHERE email=$2", [
+      await hash(passwordRule.parse(input.password)),
+      reset.email,
+    ]);
+    await db.query("DELETE FROM sessions WHERE email=$1", [reset.email]);
+    await queue(
+      reset.email,
+      "Your password was changed",
+      "Your Creators.app password was reset. If you did not request this, reset your password immediately at " +
+        origin,
+    );
+    const response = json({});
+    response.cookies.delete("creator_session");
+    return response;
   }
-  if (["lookup", "login", "register", "forgot"].includes(String(action))) {
+  if (["login", "register", "forgot"].includes(action)) {
     const email = z.email().max(200).parse(input.email).toLowerCase();
-    const row = byEmail(email);
-    if (action === "lookup") return json({ exists: !!row });
     if (action === "forgot") {
-      if (row) {
-        const token = randomUUID();
-        db.prepare("INSERT INTO resets VALUES(?,?,?)").run(
-          token,
+      await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [email]);
+      const row = await byEmail(email);
+      if (row?.password) {
+        const rid = randomUUID();
+        await db.query("DELETE FROM resets WHERE email=$1", [email]);
+        await db.query("INSERT INTO resets VALUES($1,$2,$3)", [
+          rid,
           email,
           now + 15 * minute,
-        );
-        console.info("Local password reset link: /?reset=" + token);
+        ]);
+        await queue(email, "Reset your Creators.app password", "", rid);
       }
       return json({});
     }
     if (action === "register") {
-      check(!row, "That email is already registered.");
-      db.prepare("INSERT INTO creators VALUES(?,?,NULL,?)").run(
+      const password = await hash(passwordRule.parse(input.password));
+      await db.query("INSERT INTO creators VALUES($1,$2,NULL,$3)", [
         email,
-        hash(passwordRule.parse(input.password)),
-        JSON.stringify(newWorkspace()),
+        password,
+        newWorkspace(),
+      ]);
+      await queue(
+        email,
+        "Welcome to Creators.app",
+        "Your creator account is ready. Sign in to set up your profile and availability.\n\n" +
+          origin,
       );
     } else {
-      const password = z.string().max(128).parse(input.password);
+      check(action === "login", "Invalid action.");
+      const row = await byEmail(email, true);
+      const actual = await hash(
+        z.string().max(128).parse(input.password),
+        row?.password?.split(":")[0] || randomUUID(),
+      );
       check(
         row?.password &&
           timingSafeEqual(
-            Buffer.from(row.password),
-            Buffer.from(hash(password, row.password.split(":")[0])),
+            Buffer.from(digest(actual)),
+            Buffer.from(digest(row.password)),
           ),
-        "Incorrect password. Try again or reset it.",
+        "Incorrect email or password. Try again or reset it.",
       );
     }
     return login(email);
   }
-  if (action === "username")
-    return json({
-      taken: input.username === "aanya" || !!byName(String(input.username)),
-    });
-  // Public responses contain busy times, never attendee details or private notes.
   const guest = action === "public" || action === "request";
+  const session = guest
+    ? null
+    : (
+        await db.query(
+          "SELECT email FROM sessions WHERE id=$1 AND expires>$2",
+          [id, now],
+        )
+      ).rows[0];
+  if (action === "username") {
+    check(session, "Sign in first.");
+    return json({
+      taken:
+        input.username === "aanya" || !!(await byName(String(input.username))),
+    });
+  }
   const row = guest
-    ? byName(String(input.username))
-    : byEmail(String(session?.email));
+    ? await byName(String(input.username), action === "request")
+    : session && (await byEmail(session.email, action !== "load"));
   if (!row && !guest && action === "load") return json(null);
   check(
     row,
     guest ? "This booking page is unavailable." : "Please sign in again.",
   );
-  const w: Workspace = JSON.parse(row.data);
-  function save() {
+  const w: Workspace = row.data;
+  async function save() {
     w.version++;
-    db.prepare("UPDATE creators SET data=?, username=? WHERE email=?").run(
-      JSON.stringify(w),
+    await db.query("UPDATE creators SET data=$1, username=$2 WHERE email=$3", [
+      w,
       w.profile?.username ?? null,
-      row!.email,
-    );
+      row.email,
+    ]);
     return json(w);
   }
   if (action === "load") return json(w);
@@ -284,14 +348,25 @@ function processAction(
       status: managed ? "Confirmed" : "Pending",
     });
     if (managed) return save();
-    save();
+    if (!w.demo && z.email().safeParse(row.email).success)
+      await queue(
+        row.email,
+        "New booking request",
+        "A new " +
+          service.type.toLowerCase() +
+          " call request is ready to review.\n\n" +
+          origin +
+          "/?view=bookings",
+      );
+    await save();
     return json({ ok: true });
   }
   if (action === "profile") {
     const profile = profileSchema.parse(input.profile);
     check(
       profile.username === w.profile?.username ||
-        ((profile.username !== "aanya" || w.demo) && !byName(profile.username)),
+        ((profile.username !== "aanya" || w.demo) &&
+          !(await byName(profile.username))),
       "This username is already taken.",
     );
     w.profile = profile;
@@ -308,7 +383,7 @@ function processAction(
     w.ready = true;
   } else if (action === "ai") {
     w.ai = !w.ai;
-  } else if (action === "scenario") {
+  } else if (testing && action === "scenario") {
     check(w.demo, "Scenarios are available in the example account.");
     const scenario = String(input.scenario);
     if (scenario === "reset") {
@@ -419,29 +494,104 @@ function processAction(
   }
   return save();
 }
+
 export async function POST(req: NextRequest) {
+  const site = req.headers.get("origin");
   if (
-    !req.headers.get("content-type")?.startsWith("application/json") ||
-    req.headers.get("sec-fetch-site") === "cross-site"
+    req.headers.get("content-type")?.split(";")[0] !== "application/json" ||
+    req.headers.get("sec-fetch-site") === "cross-site" ||
+    (site && site !== origin)
   )
     return new NextResponse(null, { status: 403 });
-  const body = await req.text();
-  if (body.length > 650000)
-    return NextResponse.json({ error: "Image is too large." }, { status: 413 });
-  const db = database();
-  db.exec("BEGIN IMMEDIATE");
+  let db: PoolClient | undefined;
   try {
-    const result = processAction(req, JSON.parse(body), db);
-    db.exec("COMMIT");
+    validate();
+    const reader = req.body?.getReader();
+    check(reader, "Missing body.");
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > 650000) {
+        await reader.cancel();
+        return NextResponse.json(
+          { error: "Image is too large." },
+          { status: 413 },
+        );
+      }
+      chunks.push(value);
+    }
+    const input = z
+      .record(z.string(), z.unknown())
+      .parse(JSON.parse(Buffer.concat(chunks).toString()));
+    const pool = (globals.bookingPool ??= createPool());
+    db = await pool.connect();
+    const action = String(input.action);
+    if (["register", "login", "forgot", "reset", "request"].includes(action)) {
+      const identity =
+        action === "request"
+          ? input.handle
+          : action === "reset"
+            ? input.token
+            : input.email;
+      const target = z.string().max(200).parse(identity).trim().toLowerCase();
+      const now = Date.now();
+      const limits: [string, number][] = [
+        ["total:" + action, 500],
+        [digest(action + ":" + target), action === "forgot" ? 4 : 15],
+      ];
+      for (const [key, max] of limits) {
+        const hit = await db.query(
+          "INSERT INTO throttle VALUES($1,1,$2) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN throttle.expires<=$3 THEN 1 ELSE throttle.count+1 END,expires=CASE WHEN throttle.expires<=$3 THEN $2 ELSE throttle.expires END RETURNING count",
+          [key, now + 15 * minute, now],
+        );
+        if (hit.rows[0].count > max)
+          return NextResponse.json(
+            { error: "Too many attempts. Try again in 15 minutes." },
+            { status: 429, headers: { "Retry-After": "900" } },
+          );
+      }
+    }
+    await db.query("BEGIN");
+    const result = await processAction(req, input, db);
+    await db.query("COMMIT");
     return result;
   } catch (e) {
-    db.exec("ROLLBACK");
-    const error =
-      e instanceof z.ZodError
-        ? "Check your details and try again."
-        : e instanceof Error && e.constructor === Error && !("code" in e)
-          ? e.message
-          : "Could not save. Try again.";
-    return NextResponse.json({ error }, { status: 400 });
+    if (db)
+      await db.query("ROLLBACK").catch(() => {
+        db?.release(true);
+        db = undefined;
+      });
+    if (
+      e instanceof InputError ||
+      e instanceof z.ZodError ||
+      e instanceof SyntaxError
+    )
+      return NextResponse.json(
+        {
+          error:
+            e instanceof InputError
+              ? e.message
+              : "Check your details and try again.",
+        },
+        { status: 400 },
+      );
+    if ((e as { code?: string }).code === "23505")
+      return NextResponse.json(
+        { error: "This email or username is already in use." },
+        { status: 409 },
+      );
+    console.error(
+      "Booking API error",
+      (e as { code?: string }).code ?? "configuration or database error",
+    );
+    return NextResponse.json(
+      { error: "Service temporarily unavailable. Please try again." },
+      { status: 503 },
+    );
+  } finally {
+    db?.release();
   }
 }

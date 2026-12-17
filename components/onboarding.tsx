@@ -45,7 +45,8 @@ const steps = [
     Wallet,
   ],
 ] as const;
-function Landing({ open }: { open: () => void }) {
+const testMode = process.env.NEXT_PUBLIC_TEST_MODE === "yes";
+function Landing({ open, signIn }: { open: () => void; signIn: () => void }) {
   const { w, nav, mutate } = useApp();
   const demo = () =>
     mutate("demo")
@@ -58,13 +59,13 @@ function Landing({ open }: { open: () => void }) {
         <nav>
           <a href="#features">Features</a>
           <a href="#how">How it works</a>
-          <button onClick={() => (w ? nav("bookings") : open())}>
+          <button onClick={() => (w ? nav("bookings") : signIn())}>
             Dashboard
           </button>
-          <button onClick={demo}>View demo</button>
+          {testMode && <button onClick={demo}>View demo</button>}
         </nav>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" onClick={open}>
+          <Button variant="ghost" onClick={signIn}>
             Sign in
           </Button>
           <Button onClick={open}>Join as a Creator</Button>
@@ -134,24 +135,60 @@ type Step =
   | "reset"
   | "social";
 export function Welcome() {
-  const token = new URLSearchParams(location.search).get("reset");
+  const [token, setToken] = useState(() =>
+    new URLSearchParams(location.hash.slice(1)).get("reset"),
+  );
+  const [login, setLogin] = useState(true);
+  useEffect(() => {
+    if (token) history.replaceState({}, "", "/?view=welcome");
+  }, [token]);
   const [show, setShow] = useState(!!token);
+  useEffect(() => {
+    function onHashChange() {
+      const reset = new URLSearchParams(location.hash.slice(1)).get("reset");
+      if (reset) {
+        setToken(reset);
+        setShow(true);
+      }
+    }
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
   return (
     <>
-      <Landing open={() => setShow(true)} />
+      <Landing
+        open={() => {
+          setLogin(false);
+          setShow(true);
+        }}
+        signIn={() => {
+          setLogin(true);
+          setShow(true);
+        }}
+      />
       {show && (
         <Auth
+          key={token ?? "auth"}
           token={token}
+          login={login}
           close={() => {
             setShow(false);
-            if (token) history.replaceState({}, "", "/?view=welcome");
+            setToken(null);
           }}
         />
       )}
     </>
   );
 }
-function Auth({ close, token }: { close: () => void; token: string | null }) {
+function Auth({
+  close,
+  token,
+  login,
+}: {
+  login: boolean;
+  close: () => void;
+  token: string | null;
+}) {
   const [step, setStep] = useState<Step>(token ? "reset" : "email"),
     [email, setEmail] = useState(""),
     [mobile, setMobile] = useState(""),
@@ -182,11 +219,7 @@ function Auth({ close, token }: { close: () => void; token: string | null }) {
       if (step === "email") {
         const issue = emailIssue(email);
         if (issue) throw Error(issue);
-        next(
-          (await api<{ exists: boolean }>("lookup", { email })).exists
-            ? "login"
-            : "create",
-        );
+        next(login ? "login" : "create");
       } else if (step === "mobile") {
         if (mobile.length !== 10)
           throw Error("Enter a 10-digit mobile number.");
@@ -196,7 +229,7 @@ function Auth({ close, token }: { close: () => void; token: string | null }) {
       else if (step === "forgot" || step === "sent") {
         await api("forgot", { email });
         next("sent");
-        toast.success("Reset link printed to the local server console.");
+        setResend(Date.now() + 30000);
       } else if (step === "social") enter(await mutate("demo"));
       else {
         if (
@@ -207,6 +240,13 @@ function Auth({ close, token }: { close: () => void; token: string | null }) {
             !/[\W_]/.test(password))
         )
           throw Error(rules);
+        if (step === "reset") {
+          await api("reset", { token, password });
+          useApp.setState({ w: null });
+          toast.success("Password updated. Sign in with your new password.");
+          close();
+          return;
+        }
         enter(
           await mutate(step === "create" ? "register" : step, {
             email,
@@ -245,28 +285,34 @@ function Auth({ close, token }: { close: () => void; token: string | null }) {
               <div className="auth-intro">
                 <img src="/icon.svg" width={46} alt="" />
                 <h2>Welcome to Creators.app</h2>
-                <p>Please sign in or sign up below.</p>
+                <p>
+                  {login
+                    ? "Sign in to your creator account."
+                    : "Create your account."}
+                </p>
               </div>
               <div className="flex justify-between items-center">
                 <label htmlFor="identity">
                   {step === "email" ? "Email" : "Mobile number"}
                 </label>
-                <Button
-                  variant="text"
-                  onClick={() => next(step === "email" ? "mobile" : "email")}
-                >
-                  {step === "email" ? (
-                    <>
-                      <Smartphone />
-                      Use mobile number
-                    </>
-                  ) : (
-                    <>
-                      <Mail />
-                      Use email
-                    </>
-                  )}
-                </Button>
+                {testMode && (
+                  <Button
+                    variant="text"
+                    onClick={() => next(step === "email" ? "mobile" : "email")}
+                  >
+                    {step === "email" ? (
+                      <>
+                        <Smartphone />
+                        Use mobile number
+                      </>
+                    ) : (
+                      <>
+                        <Mail />
+                        Use email
+                      </>
+                    )}
+                  </Button>
+                )}
               </div>
               {step === "email" ? (
                 <input
@@ -305,7 +351,7 @@ function Auth({ close, token }: { close: () => void; token: string | null }) {
               >
                 {step === "email" ? "Continue with Email" : "Send code"}
               </Button>
-              {step === "email" && (
+              {testMode && step === "email" && (
                 <div className="stack social">
                   {["Google", "Apple"].map((name) => (
                     <Button
@@ -498,6 +544,9 @@ function Auth({ close, token }: { close: () => void; token: string | null }) {
                   </Button>
                 </>
               )}
+              {(step === "forgot" || step === "sent") && (
+                <FieldError>{error}</FieldError>
+              )}
               {step === "forgot" && (
                 <>
                   <h2>Reset your password</h2>
@@ -511,12 +560,16 @@ function Auth({ close, token }: { close: () => void; token: string | null }) {
                 <>
                   <h2>Check your inbox</h2>
                   <p>
-                    Local delivery only. Open the link in the server console
-                    within 15 minutes.
+                    If this email is registered, you’ll receive a password reset
+                    link. Use the latest link within 15 minutes.
                   </p>
                   <Button onClick={() => next("login")}>Back to log in</Button>
-                  <Button variant="text" type="submit">
-                    Resend link
+                  <Button
+                    variant="text"
+                    type="submit"
+                    disabled={wait > 0 || busy}
+                  >
+                    {wait ? "Resend in " + wait + "s" : "Resend link"}
                   </Button>
                 </>
               )}
