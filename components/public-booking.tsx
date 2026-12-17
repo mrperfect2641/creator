@@ -1,9 +1,10 @@
 "use client";
 import { useState, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { DayPicker } from "react-day-picker";
+import { DayPicker, type DayProps } from "react-day-picker";
 import { addDays, parseISO } from "date-fns";
 import {
   Video,
@@ -16,6 +17,7 @@ import {
 import { motion } from "motion/react";
 import { api } from "@/lib/client";
 import {
+  at,
   dateKey,
   fontFamily,
   local,
@@ -24,9 +26,58 @@ import {
   money,
   stamp,
   emailIssue,
+  type Config,
   type Workspace,
 } from "@/lib/model";
-import { Avatar, Brand, Button, Empty, FieldError } from "./ui";
+import { Avatar, Button, Empty, FieldError } from "./ui";
+const unavailableHint: {
+  current: ((hint: { x: number; y: number; below: boolean } | null) => void) | null;
+} = { current: null };
+function unavailable(date: Date, cfg: Config) {
+  const key = dateKey(date);
+  if (cfg.blocked.some((b) => b.from <= key && key <= b.to)) return true;
+  const index = (local(at(key, 720, cfg.zone), cfg.zone).getDay() + 6) % 7;
+  return cfg.week[index].length === 0;
+}
+function CalendarDay({ day: _day, modifiers, ...props }: DayProps) {
+  return (
+    <td
+      {...props}
+      onMouseEnter={(event) => {
+        if (!modifiers.blocked || modifiers.hidden) return;
+        const box = event.currentTarget.getBoundingClientRect();
+        unavailableHint.current?.({
+          x: box.left + box.width / 2,
+          y: box.top < 72 ? box.bottom : box.top,
+          below: box.top < 72,
+        });
+      }}
+      onMouseLeave={() => {
+        if (modifiers.blocked) unavailableHint.current?.(null);
+      }}
+    />
+  );
+}
+function PublicBar() {
+  const [site, setSite] = useState("");
+  useEffect(() => setSite(location.origin), []);
+  return (
+    <header className="public-bar">
+      <a className="brand" href={site || "/"}>
+        <img src="/icon.svg" alt="" width={30} height={30} />
+        <span>Creators.app</span>
+      </a>
+      <a
+        className="made-by"
+        href="https://anuragyadav2641.netlify.app/"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Developed by: Anurag Yadav
+      </a>
+    </header>
+  );
+}
 const schema = z.object({
   name: z.string().trim().min(2, "Enter your name").max(70),
   handle: z.string().superRefine((value, ctx) => {
@@ -42,7 +93,13 @@ export default function PublicBooking({ username }: { username: string }) {
     [index, setIndex] = useState(0),
     [day, setDay] = useState<Date>(),
     [start, setStart] = useState(0),
-    [done, setDone] = useState(false);
+    [done, setDone] = useState(false),
+    [dateHint, setDateHint] = useState<{
+      x: number;
+      y: number;
+      below: boolean;
+    } | null>(null);
+  unavailableHint.current = setDateHint;
   const {
     register,
     handleSubmit,
@@ -78,7 +135,7 @@ export default function PublicBooking({ username }: { username: string }) {
   if (!w)
     return (
       <div className="loading">
-        <Brand />
+        <PublicBar />
         {error || <span className="loader" />}
       </div>
     );
@@ -97,7 +154,7 @@ export default function PublicBooking({ username }: { username: string }) {
         fontFamily: fontFamily(p.font),
       }}
     >
-      <Brand />
+      <PublicBar />
       <motion.main
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -243,12 +300,34 @@ export default function PublicBooking({ username }: { username: string }) {
                 startMonth={options[0].date}
                 endMonth={options[options.length - 1].date}
                 defaultMonth={active.date}
-                disabled={options
-                  .filter((o) => !o.times.length)
-                  .map((o) => o.date)}
+                disabled={[
+                  { before: options[0].date },
+                  ...options
+                    .filter((o) => !o.times.length)
+                    .map((o) => o.date),
+                  (date) => unavailable(date, cfg),
+                ]}
+                modifiers={{
+                  blocked: (date) => unavailable(date, cfg),
+                }}
+                modifiersClassNames={{ blocked: "rdp-blocked" }}
+                components={{ Day: CalendarDay }}
                 selected={active.date}
                 onSelect={setDay}
               />
+              {dateHint &&
+                createPortal(
+                  <div
+                    className={
+                      "date-toast" + (dateHint.below ? " below" : "")
+                    }
+                    style={{ left: dateHint.x, top: dateHint.y }}
+                    role="status"
+                  >
+                    {p.username} is not available on this date
+                  </div>,
+                  document.body,
+                )}
               <h3>Available times</h3>
               <div className="time-grid">
                 {active.times.map((t) => (

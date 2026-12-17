@@ -284,6 +284,17 @@ label {
   min-height: 100dvh;
   gap: 25px;
 }
+.loading .public-bar {
+  display: contents;
+}
+.loading .made-by {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 28px;
+  margin: 0;
+  text-align: center;
+}
 .loader {
   width: 80px;
   height: 3px;
@@ -1680,8 +1691,57 @@ blockquote {
   font-weight: 500;
   font-size: 12px;
 }
-.rdp-root .rdp-disabled {
-  opacity: 0.3;
+.rdp-root .rdp-disabled:not(.rdp-selected),
+.rdp-root .rdp-disabled .rdp-day_button {
+  opacity: 1;
+  color: #8f8f9b;
+  cursor: not-allowed;
+}
+.rdp-root .rdp-blocked .rdp-day_button {
+  background: #fdeeee;
+  color: #c48181;
+  pointer-events: none;
+}
+.rdp-root .rdp-blocked {
+  cursor: not-allowed;
+}
+.date-toast {
+  position: fixed;
+  z-index: 40;
+  transform: translate(-50%, calc(-100% - 10px));
+  pointer-events: none;
+  background: white;
+  color: #7d3a3a;
+  border: 1px solid #f0d2d2;
+  box-shadow: 0 10px 28px #3a121214;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.date-toast::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  background: white;
+  border-right: 1px solid #f0d2d2;
+  border-bottom: 1px solid #f0d2d2;
+  transform: translateX(-50%) rotate(45deg);
+}
+.date-toast.below {
+  transform: translate(-50%, 10px);
+}
+.date-toast.below::after {
+  bottom: auto;
+  top: -5px;
+  border: 0;
+  border-left: 1px solid #f0d2d2;
+  border-top: 1px solid #f0d2d2;
 }
 .landing header,
 .landing nav,
@@ -1846,6 +1906,27 @@ blockquote {
 .identity {
   justify-content: space-between;
   overflow-wrap: anywhere;
+}
+.public-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+}
+.public-bar .brand {
+  color: inherit;
+  text-decoration: none;
+}
+.made-by {
+  margin-left: auto;
+  color: #5f5f6a;
+  font-size: 13px;
+  font-weight: 520;
+  text-decoration: none;
+}
+.made-by:hover {
+  color: var(--ink);
 }
 .onboard,
 .public-page {
