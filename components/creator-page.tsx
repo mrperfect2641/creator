@@ -1,5 +1,5 @@
 "use client";
-import { track, useVisit, trafficNotice } from "@/lib/traffic";
+import { track, useVisit } from "@/lib/traffic";
 
 import { useState, useEffect, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
@@ -10,19 +10,11 @@ import {
   Video,
   Link2,
   LockKeyhole,
-  Share2,
-  Check,
 } from "lucide-react";
-import { Avatar, Button, Modal } from "./ui";
+import { Button, Modal } from "./ui";
 import { fontFamily, money } from "@/lib/model";
 import { api } from "@/lib/client";
-import {
-  starter,
-  bookingFor,
-  siteFor,
-  urlSchema,
-  type PageData,
-} from "@/lib/site";
+import { starter, bookingFor, urlSchema, type PageData } from "@/lib/site";
 import "./creator-page.css";
 
 export function CreatorPage({
@@ -38,28 +30,12 @@ export function CreatorPage({
     if (mode === "public") track(p.username, "click");
   };
   const router = useRouter();
-  const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (mode !== "public") return;
     const refresh = () => router.refresh();
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [router, mode]);
-  useEffect(() => {
-    if (copied) {
-      const timer = setTimeout(() => setCopied(false), 2000);
-      return () => clearTimeout(timer);
-    }
-  }, [copied]);
-  async function share() {
-    const url = location.origin + siteFor(p.username);
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      window.prompt("Copy this website address", url);
-    }
-  }
   const links = site.links.filter(
     (l) => l.label.trim() && urlSchema.safeParse(l.url).success,
   );
@@ -129,18 +105,6 @@ export function CreatorPage({
       }
     >
       <div className="site-shell">
-        <header className="site-top">
-          <i aria-hidden="true" />
-          creators.app/{p.username}
-          {mode === "public" ? (
-            <button onClick={share}>
-              {copied ? <Check /> : <Share2 />}
-              {copied ? "Copied" : "Share"}
-            </button>
-          ) : (
-            <span>Preview</span>
-          )}
-        </header>
         <div className="site-columns">
           <div className="site-stack">
             <section className="site-card site-hero">
@@ -157,7 +121,7 @@ export function CreatorPage({
                   />
                 )}
               </div>
-              <Avatar name={p.first} src={portrait} size={64} />
+              <img className="avatar" src={portrait} alt="" />
               <h1>
                 {p.first} {p.last}
               </h1>
@@ -373,11 +337,15 @@ export function CreatorPage({
           </div>
         </div>
       </div>
-      {mode === "public" && (
-        <small className="block text-center mx-auto mt-5 max-w-2xl px-5">
-          {trafficNotice}
-        </small>
-      )}
+      <footer className="site-credit">
+        <a
+          href="https://anuragyadav2641.netlify.app"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Designed &amp; Developed by <strong>Anurag Yadav</strong>
+        </a>
+      </footer>
       {photo !== undefined && gallery[photo] && (
         <Modal
           title={"Image " + (photo + 1) + " of " + gallery.length}

@@ -17,6 +17,18 @@ test("creator landing page, new-tab drafts, booking deep links and privacy", asy
   try {
     await visitor.goto("/u/aanya");
     await expect(visitor.getByText(/Wellness coach/)).toBeVisible();
+    await expect(visitor.locator(".site-top")).toHaveCount(0);
+    await expect(visitor.getByText(/This creator sees page/)).toHaveCount(0);
+    const credit = visitor.getByRole("link", {
+      name: "Designed & Developed by Anurag Yadav",
+      exact: true,
+    });
+    await expect(credit).toHaveAttribute(
+      "href",
+      "https://anuragyadav2641.netlify.app",
+    );
+    await expect(credit).toHaveAttribute("target", "_blank");
+    await expect(credit).toHaveAttribute("rel", /noopener/);
     await visitor.screenshot({
       path: info.outputPath("starter.png"),
       fullPage: true,
@@ -43,7 +55,7 @@ test("creator landing page, new-tab drafts, booking deep links and privacy", asy
     );
     await button("Feed").click();
     await page
-      .getByRole("textbox", { name:"Post 1",exact:true })
+      .getByRole("textbox", { name: "Post 1", exact: true })
       .fill("Weekend in the studio");
     await page
       .getByLabel("Gallery files")
@@ -106,8 +118,10 @@ test("creator landing page, new-tab drafts, booking deep links and privacy", asy
     await expect(
       visitor.getByRole("link", { name: "Work with me" }),
     ).toHaveAttribute("href", "/book/aanya");
-    for (const width of [1440, 390, 320]) {
+    for (const width of [1920, 1440, 1024, 800, 640, 390, 320]) {
       await visitor.setViewportSize({ width, height: 900 });
+      const grid = await visitor.locator(".site-columns").boundingBox();
+      expect(grid!.width).toBeGreaterThan(width * 0.9);
       await visitor.screenshot({
         path: info.outputPath("site-" + width + ".png"),
         animations: "disabled",
