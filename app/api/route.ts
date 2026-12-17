@@ -166,7 +166,12 @@ async function processAction(
           email,
           now + 15 * minute,
         ]);
-        await queue(email, "Reset your Creators.app password", "", rid);
+        await queue(
+          email,
+          "Reset your Creators.app password",
+          origin.replace(/\/$/, ""),
+          rid,
+        );
       }
       return json({});
     }

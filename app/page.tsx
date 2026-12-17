@@ -70,10 +70,11 @@ export default function Page() {
         )}
       </div>
     );
+  const needsProfile = !!w && !w.profile;
   const page =
-    !w || view === "welcome"
+    !w || view === "welcome" || needsProfile
       ? "welcome"
-      : !w.profile || view === "profile"
+      : view === "profile"
         ? "profile"
         : view;
   const settings = page === "pricing" || page === "availability";
@@ -81,7 +82,10 @@ export default function Page() {
     <MotionConfig reducedMotion="user">
       <Toaster position="bottom-center" richColors duration={4000} />
       {page === "welcome" ? (
-        <Welcome />
+        <>
+          <Welcome />
+          {needsProfile && <Profile />}
+        </>
       ) : page === "profile" ? (
         <Profile />
       ) : page === "customize" ? (

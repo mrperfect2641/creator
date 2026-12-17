@@ -56,8 +56,11 @@ async function deliver() {
     const signature = createHmac("sha256", process.env.RESET_SECRET)
       .update(job.reset_id)
       .digest("hex");
+    const configured = (process.env.APP_URL || origin).replace(/\/$/, "");
+    const saved = String(job.body || "").replace(/\/$/, "");
+    const base = /^https?:\/\/[^/]+$/.test(saved) ? saved : configured;
     const link =
-      origin + "/?view=welcome#reset=" + job.reset_id + "." + signature;
+      base + "/?view=welcome#reset=" + job.reset_id + "." + signature;
     text =
       "Choose a new password for your Creators.app account using this single-use link. It expires 15 minutes after your request.\n\n" +
       link +

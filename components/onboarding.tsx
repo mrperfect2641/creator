@@ -774,10 +774,12 @@ export function Profile() {
       setError((err as Error).message);
     }
   }
-  return (
-    <div className="onboard">
-      <Brand />
-      <form className="profile-box stack" onSubmit={submit}>
+  const card = (
+    <>
+      <form
+        className={(w.profile ? "profile-box " : "") + "stack"}
+        onSubmit={submit}
+      >
         <div className="text-center">
           <h1>{w.profile ? "Edit profile" : "Complete your profile"}</h1>
           <p className="muted mt-2">This is how fans will see you.</p>
@@ -905,6 +907,24 @@ export function Profile() {
           }}
         />
       )}
+    </>
+  );
+  if (!w.profile)
+    return (
+      <Modal
+        locked
+        hide
+        title="Complete your profile"
+        close={() => {}}
+        className="profile-box"
+      >
+        {card}
+      </Modal>
+    );
+  return (
+    <div className="onboard">
+      <Brand />
+      {card}
     </div>
   );
 }
