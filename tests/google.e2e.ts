@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 test("Google buttons start a PKCE redirect and show cancelled sign-in", async ({
   page,
 }) => {
+  await page.request.post("/api", { data: { action: "logout" } });
   await page.goto("/?view=welcome");
   const btn = (name: string) => page.getByRole("button", { name, exact: true });
   await btn("Join as a Creator").click();

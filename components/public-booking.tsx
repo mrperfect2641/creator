@@ -1,4 +1,5 @@
 "use client";
+import { useVisit, visitorId, trafficNotice } from "@/lib/traffic";
 import { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useForm } from "react-hook-form";
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import { api } from "@/lib/client";
+import { siteFor } from "@/lib/site";
 import {
   at,
   dateKey,
@@ -31,7 +33,8 @@ import {
 } from "@/lib/model";
 import { Avatar, Button, Empty, FieldError } from "./ui";
 const unavailableHint: {
-  current: ((hint: { x: number; y: number; below: boolean } | null) => void) | null;
+  current:
+    ((hint: { x: number; y: number; below: boolean } | null) => void) | null;
 } = { current: null };
 function unavailable(date: Date, cfg: Config) {
   const key = dateKey(date);
@@ -80,6 +83,7 @@ function PublicBar() {
 }
 const schema = z.object({
   name: z.string().trim().min(2, "Enter your name").max(70),
+  contact: z.string().trim().max(70).optional(),
   handle: z.string().superRefine((value, ctx) => {
     const issue = emailIssue(value);
     if (issue) ctx.addIssue(issue);
@@ -88,7 +92,7 @@ const schema = z.object({
 });
 export default function PublicBooking({ username }: { username: string }) {
   const [brand, setBrand] = useState(false);
-  const [w, setW] = useState<Workspace>(),
+  const [w, setW] = useState<Workspace & { hasSite?: boolean }>(),
     [error, setError] = useState(""),
     [index, setIndex] = useState(0),
     [day, setDay] = useState<Date>(),
@@ -99,6 +103,7 @@ export default function PublicBooking({ username }: { username: string }) {
       y: number;
       below: boolean;
     } | null>(null);
+  useVisit(w?.profile?.username, "form");
   unavailableHint.current = setDateHint;
   const {
     register,
@@ -109,7 +114,13 @@ export default function PublicBooking({ username }: { username: string }) {
     api("public", { username })
       .then((data) => {
         setW(data);
-        setIndex(data.config.services.findIndex((s) => s.enabled));
+        const requested = new URLSearchParams(location.search).get("service");
+        const match = data.config.services.findIndex(
+          (s) => s.enabled && s.type.toLowerCase() === requested,
+        );
+        setIndex(
+          match < 0 ? data.config.services.findIndex((s) => s.enabled) : match,
+        );
       })
       .catch((e) => setError(e.message));
   }, [username]);
@@ -161,6 +172,15 @@ export default function PublicBooking({ username }: { username: string }) {
         className="public-box"
       >
         <section>
+          {w.hasSite && (
+            <a
+              className="inline-flex items-center gap-1 text-xs mb-5 hover:underline"
+              href={siteFor(p.username)}
+            >
+              <ArrowLeft size={14} />
+              View creator website
+            </a>
+          )}
           <Avatar name={p.first} src={p.photo} size={74} />
           <h2 className="mt-4">
             {p.first} {p.last}
@@ -239,6 +259,7 @@ export default function PublicBooking({ username }: { username: string }) {
                 onSubmit={handleSubmit(async (data) => {
                   try {
                     await api("request", {
+                      visitor: visitorId(username),
                       username,
                       brand,
                       ...data,
@@ -264,9 +285,22 @@ export default function PublicBooking({ username }: { username: string }) {
                 </label>
                 <label className="field">
                   {brand ? "Brand name" : "Full name"}
-                  <input autoComplete="name" {...register("name")} />
+                  <input
+                    autoComplete={brand ? "organization" : "name"}
+                    {...register("name")}
+                  />
                   <FieldError>{errors.name?.message}</FieldError>
                 </label>
+                {brand && (
+                  <label className="field">
+                    Contact name (optional)
+                    <input
+                      autoComplete="name"
+                      maxLength={70}
+                      {...register("contact")}
+                    />
+                  </label>
+                )}
                 <label className="field">
                   Email
                   <input
@@ -302,9 +336,7 @@ export default function PublicBooking({ username }: { username: string }) {
                 defaultMonth={active.date}
                 disabled={[
                   { before: options[0].date },
-                  ...options
-                    .filter((o) => !o.times.length)
-                    .map((o) => o.date),
+                  ...options.filter((o) => !o.times.length).map((o) => o.date),
                   (date) => unavailable(date, cfg),
                 ]}
                 modifiers={{
@@ -318,9 +350,7 @@ export default function PublicBooking({ username }: { username: string }) {
               {dateHint &&
                 createPortal(
                   <div
-                    className={
-                      "date-toast" + (dateHint.below ? " below" : "")
-                    }
+                    className={"date-toast" + (dateHint.below ? " below" : "")}
                     style={{ left: dateHint.x, top: dateHint.y }}
                     role="status"
                   >
@@ -345,6 +375,9 @@ export default function PublicBooking({ username }: { username: string }) {
           )}
         </section>
       </motion.main>
+      <small className="block text-center mx-auto mt-5 max-w-2xl px-5">
+        {trafficNotice}
+      </small>
     </div>
   );
 }

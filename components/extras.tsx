@@ -1,37 +1,21 @@
+import { Home } from "./home";
+import { WalletPage } from "./wallet";
+import { Analytics } from "./analytics";
 import { Messages } from "./messages";
 import { useApp, useWorkspace, report } from "@/lib/client";
-import { state, stamp, money, time } from "@/lib/model";
 import { Button, Avatar, Empty } from "./ui";
 import { ArrowUpRight, Bot, CalendarDays } from "lucide-react";
 
 import { toast } from "sonner";
 export function Extras() {
-  const { nav, view, now, mutate } = useApp(),
-    w = useWorkspace(),
-    p = w.profile!,
-    zone = w.config.zone;
-
+  const { nav, view, mutate } = useApp(),
+    w = useWorkspace();
+  if (view === "home") return <Home />;
+  if (view === "wallet") return <WalletPage />;
+  if (view === "analytics") return <Analytics />;
   if (view === "messages") return <Messages />;
-  const done = w.calls.filter((c) => state(c, now) === "Completed");
-  const pending = w.calls.filter((c) => state(c, now) === "Pending");
-  const upcoming = w.calls
-    .filter((c) => state(c, now) === "Confirmed")
-    .sort((a, b) => a.start - b.start);
-  const revenue = done.reduce((s, c) => s + c.price, 0);
   const titles: Record<string, string> = {
-    home:
-      "Good " +
-      (new Date().getHours() < 12
-        ? "morning"
-        : new Date().getHours() < 17
-          ? "afternoon"
-          : "evening") +
-      ", " +
-      p.first,
-
-    analytics: "Analytics",
     brands: "Brands & Work",
-    wallet: "Wallet & Earnings",
     learn: "Learn & Earn",
     posts: "Scheduling Posts",
     automation: "DM Automation",
@@ -41,54 +25,12 @@ export function Extras() {
       <header className="page-head">
         <div>
           <h1>{titles[view] || "Home"}</h1>
-          <p>
-            {view === "home"
-              ? "Here’s what’s happening on your page today."
-              : "Your creator workspace"}
-          </p>
+          <p>Your creator workspace</p>
         </div>
         <Button onClick={() => nav("bookings")}>
           Bookings <ArrowUpRight />
         </Button>
       </header>
-      {["home", "analytics", "wallet"].includes(view) && (
-        <>
-          <div className="stats">
-            {[
-              ["Earned from calls", money(revenue)],
-              ["Completed calls", done.length],
-              ["Needs your response", pending.length],
-              ["Upcoming calls", upcoming.length],
-            ].map(([k, v]) => (
-              <div key={k} className="stat">
-                <span>{k}</span>
-                <strong>{v}</strong>
-              </div>
-            ))}
-          </div>
-          <section className="panel">
-            <h2>{view === "home" ? "Up next" : "Completed sessions"}</h2>
-            {(view === "home" ? upcoming : done).map((c) => (
-              <div key={c.id} className="line">
-                <Avatar name={c.name} src={c.photo} />
-                <div className="grow">
-                  <strong>{c.name}</strong>
-                  <p>
-                    {stamp(c.start, zone)} · {time(c.start, zone)}
-                  </p>
-                </div>
-                {money(c.price)}
-              </div>
-            ))}
-            {!(view === "home" ? upcoming : done).length && (
-              <Empty
-                title="No calls here yet"
-                note="Your sessions will appear here."
-              />
-            )}
-          </section>
-        </>
-      )}
       {view === "brands" && (
         <section className="panel">
           <h2>Brand calls</h2>

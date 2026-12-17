@@ -429,6 +429,10 @@ label {
   font-size: 11px;
   margin-top: 3px;
 }
+.account .google-on {
+  color: #1c7a46;
+  font-weight: 620;
+}
 .account > svg,
 .website > svg {
   margin-left: auto;
@@ -1994,7 +1998,7 @@ blockquote {
   text-align: left;
   gap: 22px;
 }
-.web-preview {
+.sample-preview {
   display: grid;
   align-items: start;
   grid-template-columns: 1fr 1.4fr 1fr;
@@ -2002,7 +2006,7 @@ blockquote {
   padding: 20px;
   font-size: 12px;
 }
-.web-preview > div {
+.sample-preview > div {
   border: 1px solid var(--border);
   border-radius: 13px;
   overflow: hidden;
@@ -2010,23 +2014,23 @@ blockquote {
   gap: 10px;
   padding: 14px;
 }
-.web-preview p {
+.sample-preview p {
   color: var(--sub);
 }
-.web-preview > div:first-child {
+.sample-preview > div:first-child {
   text-align: center;
 }
-.cover {
+.sample-cover {
   height: 100px;
   margin: -14px -14px -42px;
   opacity: 0.82;
 }
-.web-preview .avatar {
+.sample-preview .avatar {
   margin: auto;
   z-index: 1;
   outline: 3px solid white;
 }
-.web-preview span,
+.sample-preview span,
 .preview-rail div {
   color: white;
   padding: 9px;
@@ -2175,7 +2179,7 @@ blockquote {
   .up-row {
     padding: 14px;
   }
-  .web-preview {
+  .sample-preview {
     grid-template-columns: 1fr 1fr;
   }
   .feed {
@@ -2428,7 +2432,7 @@ blockquote {
   .landing main {
     padding: 60px 14px;
   }
-  .web-preview {
+  .sample-preview {
     grid-template-columns: 1fr;
     padding: 12px;
   }
@@ -2557,8 +2561,8 @@ blockquote {
     transform: translateY(7px);
   }
 }
-.web-preview img,
-.cover {
+.sample-preview img,
+.sample-cover {
   transition: background-color 0.25s;
 }
 .edit-slot,
@@ -2645,13 +2649,13 @@ blockquote {
 .upload[aria-invalid="true"] > div {
   box-shadow: 0 0 0 2px var(--danger);
 }
-.cover {
+.sample-cover {
   height: 175px;
   opacity: 1;
   background-position: center;
   background-size: cover;
 }
-.web-preview .avatar {
+.sample-preview .avatar {
   outline: 3px solid white;
 }
 .feed-tags {

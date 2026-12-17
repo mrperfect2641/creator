@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { PoolClient, Pool } from "pg";
-import { createPool, origin } from "./database.mjs";
+import { createPool, origin, emailOrigin } from "./database.mjs";
 const globals = globalThis as typeof globalThis & { bookingPool?: Pool };
 export const getPool = () => (globals.bookingPool ??= createPool());
 export const digest = (value: string) =>
@@ -37,7 +37,7 @@ export async function welcome(db: PoolClient, email: string) {
       email,
       "Welcome to Creators.app",
       "Welcome to Creators.app!\n\nYour account is ready. Set up your profile, choose your call prices and publish your availability.\n\nOpen your workspace: " +
-        origin +
+        emailOrigin +
         "\n\nIf you didn’t create this account, please contact support.",
     ],
   );

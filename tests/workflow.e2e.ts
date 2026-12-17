@@ -9,6 +9,7 @@ test("create account, crop, configure hours, publish, request, approve and sign 
   const username = "test" + Date.now(),
     email = username + "@example.org",
     password = "Creator!42";
+  await page.request.post("/api", { data: { action: "logout" } });
   await page.goto("/?view=welcome");
   await button(page, "Join as a Creator").click();
   await page.getByLabel("Email", { exact: true }).fill("wrong");
@@ -70,6 +71,12 @@ test("create account, crop, configure hours, publish, request, approve and sign 
   ).toBeVisible();
   await page.getByRole("dialog").getByText("Accept", { exact: true }).click();
   await expect(page.locator(".upcoming")).toContainText("Guest Roy");
+  await page.goto("/?view=welcome");
+  await expect(button(page, "Visit dashboard")).toBeVisible();
+  await expect(button(page, "Sign in")).toHaveCount(0);
+  await expect(button(page, "Join as a Creator")).toHaveCount(0);
+  await button(page, "Visit dashboard").click();
+  await expect(page.locator(".upcoming")).toContainText("Guest Roy");
   await page.locator(".account").click();
   await button(page, "Sign out").click();
   await page.getByRole("dialog").getByText("Sign out", { exact: true }).click();
@@ -116,6 +123,7 @@ test("sample dashboard actions, refunds, duplicate requests and lobby", async ({
 });
 test("mobile OTP failure, success and sign out", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
+  await page.request.post("/api", { data: { action: "logout" } });
   await page.goto("/?view=welcome");
   await button(page, "Sign in").click();
   await button(page, "Use mobile number").click();
@@ -126,7 +134,9 @@ test("mobile OTP failure, success and sign out", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("didn’t match");
   await page.getByLabel("Digit 1").fill("482916");
   await button(page, "Verify").click();
-  await expect(page.getByText("Complete your profile")).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Complete your profile" }).locator("h1"),
+  ).toHaveText("Complete your profile");
   await button(page, "Sign out").click();
   await expect(button(page, "Sign in")).toBeVisible();
 });

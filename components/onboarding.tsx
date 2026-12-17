@@ -28,7 +28,6 @@ import {
 } from "@/lib/client";
 import {
   emptyProfile,
-  websiteFonts,
   fontFamily,
   emailIssue,
   type Profile as Creator,
@@ -53,8 +52,19 @@ const steps = [
   ],
 ] as const;
 const testMode = process.env.NEXT_PUBLIC_TEST_MODE === "yes";
+function previewAddress() {
+  const raw = process.env.NEXT_PUBLIC_SITE_URL || "";
+  let host = "creators.app";
+  try {
+    if (raw) host = new URL(raw).host;
+  } catch {
+    host = raw.replace(/^https?:\/\//, "").replace(/\/$/, "") || host;
+  }
+  return host + "/u/anurag";
+}
 function Landing({ open, signIn }: { open: () => void; signIn: () => void }) {
   const { w, nav, mutate } = useApp();
+  const visitDashboard = () => nav("bookings");
   const demo = () =>
     mutate("demo")
       .then(() => nav("bookings"))
@@ -66,16 +76,20 @@ function Landing({ open, signIn }: { open: () => void; signIn: () => void }) {
         <nav>
           <a href="#features">Features</a>
           <a href="#how">How it works</a>
-          <button onClick={() => (w ? nav("bookings") : signIn())}>
-            Dashboard
-          </button>
+          {!w && <button onClick={signIn}>Dashboard</button>}
           {testMode && <button onClick={demo}>View demo</button>}
         </nav>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" onClick={signIn}>
-            Sign in
-          </Button>
-          <Button onClick={open}>Join as a Creator</Button>
+          {w ? (
+            <Button onClick={visitDashboard}>Visit dashboard</Button>
+          ) : (
+            <>
+              <Button variant="ghost" onClick={signIn}>
+                Sign in
+              </Button>
+              <Button onClick={open}>Join as a Creator</Button>
+            </>
+          )}
         </div>
       </header>
       <main>
@@ -90,8 +104,8 @@ function Landing({ open, signIn }: { open: () => void; signIn: () => void }) {
           opportunities from one place.
         </p>
         <div className="flex gap-3 justify-center">
-          <Button size="lg" onClick={open}>
-            Get started
+          <Button size="lg" onClick={w ? visitDashboard : open}>
+            {w ? "View bookings" : "Get started"}
             <ArrowRight />
           </Button>
           <Button
@@ -106,7 +120,7 @@ function Landing({ open, signIn }: { open: () => void; signIn: () => void }) {
           <div className="browser-bar">
             <i />
             <i />
-            <i /> creators.app/aanya
+            <i /> {previewAddress()}
           </div>
           <Website
             p={{
@@ -219,6 +233,7 @@ function Auth({
     setVisible(false);
   }
   function enter(w: Workspace) {
+    close();
     go(w.profile ? "bookings" : "profile");
   }
   async function submit(e: FormEvent) {
@@ -869,7 +884,7 @@ export function Profile() {
           </>
         )}
         <small className="text-center break-all">
-          creators.app/{p.username || "username"}
+          {location.host}/u/{p.username || "username"}
         </small>
         <FieldError>{error}</FieldError>
         <Button
@@ -932,14 +947,14 @@ function Website({ p }: { p: Creator }) {
   const style = { background: p.color };
   return (
     <div
-      className="web-preview"
+      className="sample-preview"
       style={{
         fontFamily: fontFamily(p.font),
       }}
     >
       <div>
         <div
-          className="cover"
+          className="sample-cover"
           style={{
             backgroundColor: p.color,
             backgroundImage: "url(/wellness.jpg)",
@@ -991,103 +1006,5 @@ function Website({ p }: { p: Creator }) {
         <span style={style}>Subscribe</span>
       </div>
     </div>
-  );
-}
-export function Customize() {
-  const { profile } = useWorkspace(),
-    { go, mutate, busy } = useApp(),
-    [p, setP] = useState({
-      ...profile!,
-      font: websiteFonts.find((f) => f === profile!.font) ?? websiteFonts[0],
-    });
-  return (
-    <main className="customize">
-      <h1>Here’s your website</h1>
-      <p className="muted">
-        Preview and customize the look — you can always change this later.
-      </p>
-      <div className="custom-grid">
-        <div className="preview">
-          <div className="browser-bar">
-            <i />
-            <i />
-            <i />
-            creators.app/{p.username}
-          </div>
-          <Website p={p} />
-        </div>
-        <div className="rail">
-          <div className="panel">
-            <h2>Make it yours</h2>
-            <p>Pick a look for your site.</p>
-            <h3>Color</h3>
-            <div className="flex gap-3 my-4">
-              {["#6337e8", "#1c1b21", "#c54713", "#cf2233"].map((color, i) => (
-                <button
-                  key={color}
-                  className="swatch"
-                  style={{ background: color }}
-                  aria-label={["Purple", "Charcoal", "Orange", "Red"][i]}
-                  aria-pressed={p.color === color}
-                  onClick={() => setP({ ...p, color })}
-                >
-                  {color === p.color && <Check />}
-                  <small aria-hidden>
-                    {["Purple", "Charcoal", "Orange", "Red"][i]}
-                  </small>
-                </button>
-              ))}
-            </div>
-            <h3>Font</h3>
-            {websiteFonts.map((font) => (
-              <button
-                key={font}
-                className="font-option"
-                style={{
-                  fontFamily: fontFamily(font),
-                }}
-                aria-pressed={font === p.font}
-                onClick={() => setP({ ...p, font })}
-              >
-                Aa　{font}
-              </button>
-            ))}
-          </div>
-          <div className="panel website-features">
-            <span>
-              <ImageIcon />
-              Post exclusive content for your subscribers
-            </span>
-            <span>
-              <Wallet />
-              Sell memberships and one-off unlocks
-            </span>
-            <span>
-              <ArrowRight />
-              Replace every other bio link with this one
-            </span>
-          </div>
-        </div>
-      </div>
-      <div className="flex gap-3 mt-6 flex-wrap">
-        <Button
-          busy={busy}
-          style={{ background: p.color }}
-          onClick={() =>
-            mutate("profile", { profile: p })
-              .then(() => {
-                toast.success("Website saved");
-                go("bookings");
-              })
-              .catch(report)
-          }
-        >
-          Complete building the website
-        </Button>
-        <Button variant="outline" onClick={() => go("bookings")}>
-          Skip to dashboard
-        </Button>
-      </div>
-    </main>
   );
 }

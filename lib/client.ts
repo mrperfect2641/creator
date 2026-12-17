@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { toast } from "sonner";
 import type { Workspace } from "./model";
+import { bookingFor, siteFor } from "./site";
 export async function openGoogle(mode: "signin" | "signup" | "link") {
   const res = await fetch("/api/google?mode=" + mode, { method: "POST" });
   const data = await res.json().catch(() => null);
@@ -110,13 +111,16 @@ export function report(e: unknown) {
     e instanceof Error ? e.message : "Something went wrong. Try again.",
   );
 }
-export const linkFor = (name: string) => "/book/" + encodeURIComponent(name);
-export async function copyLink(name: string) {
-  const link = location.origin + linkFor(name);
+export const linkFor = bookingFor;
+export async function copyLink(name: string, site = false) {
+  const link = location.origin + (site ? siteFor(name) : linkFor(name));
   try {
     await navigator.clipboard.writeText(link);
-    toast.success("Booking link copied");
+    toast.success(site ? "Website link copied" : "Booking link copied");
   } catch {
-    window.prompt("Copy your booking link", link);
+    window.prompt(
+      site ? "Copy your website link" : "Copy your booking link",
+      link,
+    );
   }
 }

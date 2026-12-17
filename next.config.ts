@@ -6,6 +6,7 @@ const config: NextConfig = {
       process.env.NODE_ENV !== "production" && process.env.BOOKING_TEST === "1"
         ? "yes"
         : "no",
+    NEXT_PUBLIC_SITE_URL: process.env.SITE_URL || "",
   },
   async headers() {
     return [

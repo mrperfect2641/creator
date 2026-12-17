@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useWorkspace, useApp, report, linkFor } from "@/lib/client";
+import { siteFor } from "@/lib/site";
 import {
   type Call,
   stamp,
@@ -42,9 +43,16 @@ function timeline(c: Call) {
   return items.concat(c.entries ?? []).sort((a, b) => a.at - b.at);
 }
 const emailAddress = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-function letters(c: Call, zone: string, sign: string, link: string) {
+function letters(
+  c: Call,
+  zone: string,
+  sign: string,
+  link: string,
+  website?: string,
+) {
   const first = c.name.split(" ")[0] || c.name;
-  const when = stamp(c.start, zone, "EEE, MMM d") + " at " + time(c.start, zone);
+  const when =
+    stamp(c.start, zone, "EEE, MMM d") + " at " + time(c.start, zone);
   return [
     {
       id: "thanks",
@@ -132,6 +140,22 @@ function letters(c: Call, zone: string, sign: string, link: string) {
         "\n\n" +
         sign,
     },
+    ...(website
+      ? [
+          {
+            id: "website",
+            label: "Website link",
+            subject: "My creator website",
+            body:
+              "Hi " +
+              first +
+              ",\n\nYou can find my creator page here:\n" +
+              website +
+              "\n\n" +
+              sign,
+          },
+        ]
+      : []),
   ];
 }
 function Status({ status }: { status: Call["status"] }) {
@@ -157,19 +181,26 @@ export function Messages() {
       calls,
       config: { zone },
       profile,
+      site,
+      ready,
     } = useWorkspace(),
     { now, nav, mutate, busy } = useApp();
   const { act, dialogs } = useBookingDialogs();
   const [query, setQuery] = useState(""),
     [filter, setFilter] = useState("All"),
-    [selected, setSelected] = useState("");
+    [selected, setSelected] = useState(
+      () => new URLSearchParams(location.search).get("thread") ?? "",
+    );
   const [drafts, setDrafts] = useState<Record<string, string>>({}),
     [subjects, setSubjects] = useState<Record<string, string>>({}),
     [chosen, setChosen] = useState<Record<string, string>>({}),
     [sentOpen, setSentOpen] = useState(false);
   const editor = useRef<HTMLTextAreaElement>(null);
   const sentByHandle = useMemo(() => {
-    const map = new Map<string, { subject?: string; text: string; at: number }[]>();
+    const map = new Map<
+      string,
+      { subject?: string; text: string; at: number }[]
+    >();
     for (const call of calls) {
       const sent = map.get(call.handle) ?? [];
       for (const entry of call.entries ?? [])
@@ -213,6 +244,9 @@ export function Messages() {
       zone,
       sign || "Creators.app",
       location.origin + linkFor(profile?.username || ""),
+      profile && (site?.published ?? ready)
+        ? location.origin + siteFor(profile.username)
+        : undefined,
     );
   const template = templates?.find((item) => item.id === chosen[c.id]);
   const canEmail = !!c && emailAddress.test(c.handle);
@@ -506,7 +540,9 @@ export function Messages() {
                   disabled={busy}
                   value={draft}
                   aria-label="Email message"
-                  placeholder={"Write an email to " + c.name.split(" ")[0] + "…"}
+                  placeholder={
+                    "Write an email to " + c.name.split(" ")[0] + "…"
+                  }
                   onChange={(e) => update(e.target.value)}
                 />
                 <div className="mail-send">
@@ -542,8 +578,7 @@ export function Messages() {
       {sentOpen && c && (
         <Modal
           title={
-            sent.length +
-            (sent.length === 1 ? " email sent" : " emails sent")
+            sent.length + (sent.length === 1 ? " email sent" : " emails sent")
           }
           close={() => setSentOpen(false)}
           className="sent-modal"
@@ -561,7 +596,9 @@ export function Messages() {
                         item.text.split("\n").find((line) => line.trim()) ||
                         "Email"}
                     </strong>
-                    <small>{stamp(item.at, zone, "MMM d, yyyy · h:mm a")}</small>
+                    <small>
+                      {stamp(item.at, zone, "MMM d, yyyy · h:mm a")}
+                    </small>
                   </div>
                   <p>{item.text}</p>
                 </li>

@@ -14,6 +14,7 @@ Create `.env` in the project root. If the file is already there, edit it. `npm r
 
 ```env
 APP_URL=http://localhost:3000
+SITE_URL=https://creators.example.org
 DATABASE_URL=postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require
 RESET_SECRET=at-least-48-random-characters
 SMTP_HOST=smtp.gmail.com
@@ -27,7 +28,8 @@ GOOGLE_CLIENT_SECRET=
 
 | Variable | What it is |
 | --- | --- |
-| `APP_URL` | Address you open in the browser. Locally this is `http://localhost:3000`, with no trailing slash. Production must be `https`. |
+| `APP_URL` | Local web app origin, usually `http://localhost:3000`. Also used as a fallback when no public site URL is configured. |
+| `SITE_URL` | Public HTTPS origin for links in email and production web requests. Set it on both the web server and the mail worker. Lowercase `site_url` is accepted. |
 | `DATABASE_URL` | Application database URL with the user, password, host, database name and TLS settings. |
 | `RESET_SECRET` | Private key that signs password-reset links. At least 48 random characters. Changing it invalidates links that were already emailed. |
 | `SMTP_HOST` | Mail server. Gmail is `smtp.gmail.com`. |
@@ -45,9 +47,9 @@ Quote values that contain spaces. If a value contains `$`, write `\$` so Next.js
 Open [Google Auth Platform](https://console.cloud.google.com/auth/clients) and configure the app branding and audience. Add test users if the app is in testing. Create an OAuth client of type **Web application**. Register the exact redirect URI for each environment.
 
 - For local development use `http://localhost:3000/api/google/callback`.
-- For production append `/api/google/callback` to your HTTPS `APP_URL`.
+- For production append `/api/google/callback` to your HTTPS `SITE_URL`.
 
-Set both Google values in `.env`, run `npm run db:migrate` and restart the app. The callback URL is derived from APP_URL. No Google API key is required. The server requests the email and identity scopes only.
+Set both Google values in `.env`, run `npm run db:migrate` and restart the app. No Google API key is required. The server requests the email and identity scopes only.
 
 Choose **Join as a Creator → Sign up with Google** for a new account. Returning users can choose **Sign in with Google**. To connect an existing password account, sign in with email, complete your profile if necessary and choose **Connect Google** in the account menu. The Google email must match. Signing in again does not send another welcome message.
 
@@ -122,6 +124,16 @@ npm run mail:worker
 
 `npm run mail:local` is a separate loopback catcher. It only starts when `SMTP_HOST` is `127.0.0.1`, and it saves messages as `.eml` files under `.data/mail`. Leave it off when SMTP points at Gmail or another real server.
 
+### Creator websites
+
+Each creator has a profile at `/u/username` and a separate scheduler at `/book/username`. Both use the current profile username. Existing creators with bookings enabled start with a public page showing their public profile and enabled services. The website editor can unpublish that page without disabling the scheduler.
+
+Choose **Customize website** in the sidebar to edit the cover, colors, font, bio, topics, booking button and up to eight HTTPS links. **Preview** opens an unsaved, live preview in another tab of the same browser. Keep the editor open to see changes there. **View website** opens the public version. Save before sharing. Call duration and pricing come from booking settings. Profile names and photos come from **Edit profile**.
+
+Blank sites use the wellness template. Review the sample copy, event and prices before sharing. **Feed** supports seven gallery photos and ten ordered posts. Members-only entries are public teasers. Keep private material on your membership platform. **Offers** lets you link Connect, live events and up to five subscription tiers to external HTTPS pages. With no link, these actions open an enquiry form. The app does not process subscription payments or host streams.
+
+**Inbox** in the website editor stores up to 200 enquiries per creator. Reply opens the local email app. Visitors supply their own reply addresses. Removing an enquiry deletes it from the workspace. Unpublishing blocks new enquiries.
+
 ## 4. Check the setup
 
 ```bash
@@ -144,7 +156,9 @@ Other commands:
 
 Keep `.env` out of git, logs, and archives. Use a separate database and SMTP account from development. Set `NODE_ENV=production`. Do not set `BOOKING_TEST`.
 
-`APP_URL` must be the public `https` origin, with no trailing slash. Put the app behind a reverse proxy that limits request size and rate, including sign-in and guest booking.
+Use the same public HTTPS origin for `SITE_URL` and `APP_URL` in production. Set the same `RESET_SECRET` on the web server and worker. Restart both after configuration changes. A worker using an external SMTP server refuses a loopback address. Keep local workers off production queues. Already delivered links cannot change, so request a new reset email after a URL correction.
+
+Put the app behind a reverse proxy that limits request size and rate, including sign-in and guest booking.
 
 ```bash
 npm ci
@@ -174,3 +188,23 @@ Registration does not verify that the person owns the email. Payments, refunds, 
 - `scripts/schema.sql` — database tables
 
 Sample portraits are stock photos from [Unsplash](https://unsplash.com/license). Names and bookings are fictional. Icons are from Lucide. Fonts ship with the app through Fontsource.
+
+### Analytics
+
+Run `npm run db:migrate` before restarting the application and mail worker. The migration adds the creator_events table and indexes. Tracking begins when the new public pages are served. Historic visits cannot be reconstructed. Keep the mail worker running for scheduled cleanup of IPs after 30 days and traffic events after 180 days.
+
+The app stores a random per-creator browser ID in local storage for 90 days. Unique counts estimate browsers, including repeat views once per period. Changing browser, clearing storage or blocking tracking affects those estimates. Signed-in owner visits and editor preview views are excluded. The public request count comes from successful booking transactions, including requests later declined or cancelled. Form conversion counts unique browsers with a form visit followed by a request in the selected period. The date range uses the creator’s calendar timezone. Percent changes compare with the preceding period. Exported CSV files contain only daily traffic aggregates.
+
+Calls use existing booking records. Completed value sums booked prices by session start date, with no payment settlement verification. Joined counts creator lobby entries for calls that have started. Pending and upcoming counts are current snapshots.
+
+`ANALYTICS_IP_HEADER` defaults to empty. Only enable it when the application is accessible exclusively through a trusted reverse proxy that overwrites the chosen header with a single client IP. Supported values are `x-real-ip`, `cf-connecting-ip` and `x-forwarded-for`. Lists and malformed addresses are ignored. For example, a single public-facing Nginx reverse proxy directly receiving visitor connections can use `proxy_set_header X-Real-IP $remote_addr;` with `ANALYTICS_IP_HEADER=x-real-ip`. If a CDN sits in front of that proxy, verify the real client address configuration first. Update your public privacy information and consent settings for the analytics you enable.
+
+### Wallet & Earnings
+
+The wallet uses the booking records in the creator’s existing PostgreSQL workspace. No additional migration or payment credentials are required. The simulated checkout does not create payment entries. Historical bookings start with no external payment recorded.
+
+Open a booking in **Wallet & Earnings** and use **Record payment** or **Record refund** after money changes hands outside the app. Enter whole rupees, the date, method, payer or recipient and an optional reference. Keep account numbers and card details out of references. To correct an error, void the latest active record and re-enter it. Voided records stay in the booking history.
+
+Net received subtracts logged refunds from logged payments. Paying clients are unique booking emails with a positive net balance. Uncollected compares completed session prices against recorded net receipts. Cancelled, expired, declined and missed calls with a positive balance appear under **Refund due**. Send the refund externally before logging it.
+
+The date selector groups by session date in the creator’s time zone. Search and filters narrow the history and CSV export. Summary cards cover the selected date range. Exports include client contact information and payment references.

@@ -1,3 +1,4 @@
+import { balance } from "@/lib/wallet";
 import { useEffect, useState, useMemo } from "react";
 import { addDays, startOfWeek } from "date-fns";
 import { dateKey, local, slots } from "@/lib/model";
@@ -43,6 +44,7 @@ import {
   type Call,
 } from "@/lib/model";
 import { useApp, useWorkspace, copyLink, linkFor, report } from "@/lib/client";
+import { siteFor } from "@/lib/site";
 import {
   Button,
   Modal,
@@ -55,7 +57,8 @@ import {
 } from "./ui";
 
 export function BookingLink({ compact = false }: { compact?: boolean }) {
-  const p = useWorkspace().profile!;
+  const w = useWorkspace(),
+    p = w.profile!;
   return (
     <div className={compact ? "compact-link" : "panel share"}>
       {compact ? (
@@ -71,7 +74,8 @@ export function BookingLink({ compact = false }: { compact?: boolean }) {
       <div className="share-link">
         <span className="truncate">
           {compact && <small className="block">Your booking page</small>}
-          creators.app/{p.username}
+          {location.host}
+          {linkFor(p.username)}
         </span>
         <Button variant="ghost" size="sm" onClick={() => copyLink(p.username)}>
           <Copy />
@@ -84,6 +88,30 @@ export function BookingLink({ compact = false }: { compact?: boolean }) {
           <ArrowUpRight />
         </a>
       </Button>
+      {!compact && (w.site?.published ?? w.ready) && (
+        <div className="mt-4 border-t pt-4">
+          <h3>Your website</h3>
+          <div className="share-link">
+            <span className="truncate">
+              {location.host}
+              {siteFor(p.username)}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="Copy website link"
+              onClick={() => copyLink(p.username, true)}
+            >
+              <Copy /> Copy
+            </Button>
+          </div>
+          <Button asChild size="sm" variant="text">
+            <a target="_blank" rel="noreferrer" href={siteFor(p.username)}>
+              Preview website <ArrowUpRight />
+            </a>
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -275,7 +303,9 @@ function Request({ c, act }: { c: Call; act: Act }) {
             {c.handle.includes("@") ? "" : "@"}
             {c.handle} ·{" "}
             {c.brand
-              ? "Brand call"
+              ? c.contact
+                ? "Brand call · " + c.contact
+                : "Brand call"
               : c.repeat
                 ? "Booked " + c.repeat + " calls before"
                 : "First-time booking"}
@@ -485,6 +515,7 @@ function Decline({ c, close }: { c: Call; close: () => void }) {
     [reply, setReply] = useState(""),
     [rebook, setRebook] = useState(true);
   const first = c.name.split(" ")[0];
+  const external = balance(c, Date.now()).net;
   async function submit() {
     try {
       const updated = await mutate("decline", {
@@ -497,31 +528,38 @@ function Decline({ c, close }: { c: Call; close: () => void }) {
         (row) => row.id === c.id,
       )?.declinedAt;
       const toastId = "refund-" + c.id;
-      setTimeout(() => {
-        const active = useApp.getState().w;
-        if (
-          active?.profile?.username === updated.profile?.username &&
-          declinedAt &&
-          active?.calls.some(
-            (row) =>
-              row.id === c.id &&
-              row.status === "Declined" &&
-              row.declinedAt === declinedAt,
-          )
-        ) {
-          toast.dismiss(toastId);
-          toast.success(
-            "Request declined · " +
-              first +
-              " refunded " +
-              money(c.price) +
-              " (demo)",
-          );
-        }
-      }, 10000);
+      if (!c.receipts?.length)
+        setTimeout(() => {
+          const active = useApp.getState().w;
+          if (
+            active?.profile?.username === updated.profile?.username &&
+            declinedAt &&
+            active?.calls.some(
+              (row) =>
+                row.id === c.id &&
+                row.status === "Declined" &&
+                row.declinedAt === declinedAt,
+            )
+          ) {
+            toast.dismiss(toastId);
+            toast.success(
+              "Request declined · " +
+                first +
+                " refunded " +
+                money(c.price) +
+                " (demo)",
+            );
+          }
+        }, 10000);
       close();
       toast.success(
-        "Request declined · " + money(c.price) + " refund pending",
+        c.receipts?.length
+          ? external
+            ? "Request declined · Refund " +
+              money(external) +
+              " externally and log it in Wallet."
+            : "Request declined"
+          : "Request declined · " + money(c.price) + " demo refund pending",
         {
           id: toastId,
           duration: 10000,
@@ -591,8 +629,21 @@ function Decline({ c, close }: { c: Call; close: () => void }) {
         Send my booking link so {first} can pick another time
       </label>
       <p className="info mt-4">
-        Demo refund · {money(c.price)} will be returned automatically after 10
-        seconds. {rebook ? "Your link is included in the reply." : ""}
+        {c.receipts?.length ? (
+          external ? (
+            "Refund " +
+            money(external) +
+            " outside the app and record it in Wallet."
+          ) : (
+            "No external refund due."
+          )
+        ) : (
+          <>
+            Demo refund · {money(c.price)} will be returned automatically after
+            10 seconds.
+          </>
+        )}{" "}
+        {rebook ? "Your link is included in the reply." : ""}
       </p>
       <div className="actions">
         <Button variant="outline" onClick={close}>
@@ -610,6 +661,7 @@ function Details({ c, act, close }: { c: Call; act: Act; close: () => void }) {
     now = useApp((s) => s.now),
     s = state(c, now);
   // The fan request review is the only flow specified as a side panel.
+  const ledger = balance(c, now);
   const fanRequest = s === "Pending" && !c.brand;
   const zone = config.zone;
   const opens = c.start - 10 * minute;
@@ -644,7 +696,9 @@ function Details({ c, act, close }: { c: Call; act: Act; close: () => void }) {
           <p className="call-history">
             {c.brand ? <BriefcaseBusiness /> : <Sparkles />}
             {c.brand
-              ? "Brand call"
+              ? c.contact
+                ? "Brand call · " + c.contact
+                : "Brand call"
               : c.repeat
                 ? `Booked ${c.repeat} ${c.repeat === 1 ? "call" : "calls"} before`
                 : "First-time booking"}
@@ -681,21 +735,34 @@ function Details({ c, act, close }: { c: Call; act: Act; close: () => void }) {
           <div>
             <Wallet />
             <div>
-              <small>Payment · Demo</small>
-              <strong>
-                {money(c.price)}{" "}
-                {["Expired", "Cancelled", "Declined", "Missed"].includes(s)
-                  ? c.declinedAt && now - c.declinedAt < 10000
-                    ? "refund pending"
-                    : "refunded"
-                  : "paid"}
-              </strong>
+              {c.receipts?.length ? (
+                <>
+                  <small>Recorded · {ledger.payment}</small>
+                  <strong>
+                    {money(ledger.net)} of {money(c.price)}
+                  </strong>
+                </>
+              ) : (
+                <>
+                  <small>Payment · Demo</small>
+                  <strong>
+                    {money(c.price)}{" "}
+                    {["Expired", "Cancelled", "Declined", "Missed"].includes(s)
+                      ? c.declinedAt && now - c.declinedAt < 10000
+                        ? "refund pending"
+                        : "refunded"
+                      : "paid"}
+                  </strong>
+                </>
+              )}
             </div>
           </div>
         </div>
         {s === "Pending" && (
           <p className="muted px-4 pb-4 text-xs">
-            Held until you accept. Refunded automatically if you decline.
+            {c.receipts?.length
+              ? "Handle external refunds manually in Wallet."
+              : "Demo payment held until you accept. Refunded automatically if you decline."}
           </p>
         )}
       </div>
@@ -782,7 +849,7 @@ export function useBookingDialogs() {
       : c
         ? [c]
         : [];
-  const refund = cancel.reduce((s, x) => s + x.price, 0);
+  const refund = cancel.reduce((s, x) => s + balance(x, now).net, 0);
   const act: Act = async (kind, c) => {
     if (kind === "accept") {
       try {
@@ -825,8 +892,12 @@ export function useBookingDialogs() {
                 {cancel.length === 1
                   ? "This call"
                   : cancel.length + " calls"}{" "}
-                will be removed from Upcoming. {money(refund)} is refunded in
-                this demo.
+                will be removed from Upcoming.{" "}
+                {refund
+                  ? "Refund " +
+                    money(refund) +
+                    " externally and log it in Wallet."
+                  : "Only demo payments are refunded automatically."}
               </p>
             </div>
             <ul className="cancel-list">
@@ -861,7 +932,11 @@ export function useBookingDialogs() {
                   mutate(dialog, { id, version: w.version })
                     .then(() => {
                       close();
-                      toast.success("Cancelled and refunded");
+                      toast.success(
+                        refund
+                          ? "Cancelled · External refund due in Wallet"
+                          : "Cancelled · Demo refund complete",
+                      );
                     })
                     .catch(report)
                 }
@@ -1275,6 +1350,7 @@ function Schedule({ close }: { close: () => void }) {
           try {
             await mutate("schedule", {
               name: fields.get("name"),
+              contact: fields.get("contact"),
               handle: String(fields.get("email") ?? "").trim(),
               message: fields.get("message"),
               start: Number(fields.get("start")),
@@ -1293,6 +1369,10 @@ function Schedule({ close }: { close: () => void }) {
         <label className="field">
           Brand name
           <input required minLength={2} maxLength={70} name="name" />
+        </label>
+        <label className="field">
+          Contact name (optional)
+          <input name="contact" maxLength={70} />
         </label>
         <label className="field">
           Contact email

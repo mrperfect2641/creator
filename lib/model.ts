@@ -103,6 +103,8 @@ export type Call = {
   handle: string;
   photo?: string;
   brand?: boolean;
+  contact?: string;
+  receipts?: import("./wallet").Receipt[];
   repeat?: number;
   start: number;
   created: number;
@@ -132,6 +134,9 @@ export type Call = {
   joined?: boolean;
 };
 export type Workspace = {
+  enquiries?: { id: string; email: string; message: string; created: number }[];
+  site?: import("./site").Site;
+  siteRevision?: string;
   profile: Profile | null;
   config: Config;
   calls: Call[];
@@ -139,6 +144,7 @@ export type Workspace = {
   ai: boolean;
   version: number;
   demo: boolean;
+  google?: boolean;
 };
 export const defaultRules = { buffer: 15, notice: 24, horizon: 30 };
 export function defaults(): Config {

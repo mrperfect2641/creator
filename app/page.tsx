@@ -6,7 +6,8 @@ import { useApp, type View, report, googleErrors } from "@/lib/client";
 import { Shell } from "@/components/shell";
 import { Bookings, Reminder } from "@/components/bookings";
 import { Settings } from "@/components/settings";
-import { Welcome, Profile, Customize } from "@/components/onboarding";
+import { Welcome, Profile } from "@/components/onboarding";
+import { Customize } from "@/components/site-editor";
 import { Extras } from "@/components/extras";
 import { Brand, Button } from "@/components/ui";
 function current() {

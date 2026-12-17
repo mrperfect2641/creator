@@ -7,6 +7,7 @@ test("SMTP reset link changes password once and revokes sessions", async ({
   request,
 }) => {
   const email = "recover" + Date.now() + "@example.org";
+  const publicSite = "https://creators.example.org";
   const password = "Start!123",
     next = "After!123";
   const post = (action: string, data: object = {}) =>
@@ -32,7 +33,7 @@ test("SMTP reset link changes password once and revokes sessions", async ({
           ).toString();
           url =
             body.match(
-              /http:\/\/127\.0\.0\.1:3037\/\?view=welcome#reset=[\w.-]+/,
+              /https?:\/\/[^\s]+\/\?view=welcome#reset=[\w.-]+/,
             )?.[0] ?? "";
         }
         done();
@@ -47,7 +48,13 @@ test("SMTP reset link changes password once and revokes sessions", async ({
     ["--env-file=.env", "scripts/mail.mjs"],
     {
       windowsHide: true,
-      env: { ...process.env, BOOKING_TEST: "1", NODE_ENV: "test" },
+      env: {
+        ...process.env,
+        BOOKING_TEST: "1",
+        NODE_ENV: "test",
+        APP_URL: "http://localhost:3000",
+        SITE_URL: publicSite + "/",
+      },
       stdio: "inherit",
     },
   );
@@ -63,6 +70,7 @@ test("SMTP reset link changes password once and revokes sessions", async ({
         ).json()
       ).error,
     ).toContain("User does not exist");
+    await page.request.post("/api", { data: { action: "logout" } });
     await page.goto("/?view=welcome");
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true });
@@ -79,6 +87,7 @@ test("SMTP reset link changes password once and revokes sessions", async ({
     await button("Send reset link").click();
     await expect(page.getByText("Check your inbox")).toBeVisible();
     await expect.poll(() => !!url, { timeout: 30000 }).toBeTruthy();
+    expect(new URL(url).origin).toBe(publicSite);
     const first = url;
     await post("forgot", { email });
     await expect.poll(() => url !== first).toBe(true);
@@ -87,7 +96,10 @@ test("SMTP reset link changes password once and revokes sessions", async ({
         await post("reset", { token: first.split("#reset=")[1], password })
       ).ok(),
     ).toBe(false);
-    await page.goto(url);
+    const reset = new URL(url);
+    expect(reset.origin).toBe(publicSite);
+    // Exercise the same path and token on the isolated browser-test server.
+    await page.goto(reset.pathname + reset.search + reset.hash);
     await page.getByLabel("Password", { exact: true }).fill(next);
     await button("Save password").click();
     await expect(

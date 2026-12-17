@@ -29,6 +29,7 @@ import {
 } from "@/lib/client";
 import { Brand, Avatar, Pop, Item, Modal, Button } from "./ui";
 import { toast } from "sonner";
+import { siteFor } from "@/lib/site";
 const groups = [
   [
     "Overview",
@@ -85,11 +86,26 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="side-scroll">
         <div className="nav-group">
           <h4>Your website</h4>
-          <button className="website" onClick={() => route("customize")}>
+          <button
+            className="website"
+            onClick={() => route("customize")}
+            title="Customize website"
+          >
             <Avatar name={p.first} src={p.photo} size={26} />
-            <span className="truncate">creators.app/{p.username}</span>
+            <span className="truncate">Customize website</span>
             <ChevronRight size={15} />
           </button>
+          {(w.site?.published ?? w.ready) && (
+            <a
+              className="nav-item"
+              href={siteFor(p.username)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalLink />
+              View website
+            </a>
+          )}
         </div>
         {groups.map(([title, items]) => (
           <div className="nav-group" key={title}>
@@ -125,6 +141,9 @@ export function Shell({ children }: { children: ReactNode }) {
                 {p.first} {p.last}
               </strong>
               <small>@{p.username}</small>
+              {w.google && (
+                <small className="google-on">Google connected</small>
+              )}
             </span>
             <ChevronsUpDown size={16} />
           </button>
@@ -134,7 +153,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <UserRound />
           Edit profile
         </Item>
-        {!w.demo && (
+        {!w.demo && !w.google && (
           <Item onClick={() => openGoogle("link").catch(report)}>
             <ExternalLink />
             Connect Google
@@ -144,6 +163,16 @@ export function Shell({ children }: { children: ReactNode }) {
           <Palette />
           Customize website
         </Item>
+        {(w.site?.published ?? w.ready) && (
+          <Item
+            onClick={() =>
+              window.open(siteFor(p.username), "_blank", "noopener")
+            }
+          >
+            <ExternalLink />
+            View website
+          </Item>
+        )}
         {w.ready && (
           <Item
             onClick={() =>

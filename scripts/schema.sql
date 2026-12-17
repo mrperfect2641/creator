@@ -10,3 +10,14 @@ CREATE TABLE IF NOT EXISTS google_accounts(
   subject text PRIMARY KEY,
   email text UNIQUE NOT NULL REFERENCES creators(email) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS creator_events(
+  id uuid PRIMARY KEY,
+  creator text NOT NULL REFERENCES creators(email) ON DELETE CASCADE,
+  visitor text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('landing','click','form','request')),
+  occurred bigint NOT NULL,
+  ip inet
+);
+CREATE INDEX IF NOT EXISTS creator_events_time ON creator_events(creator,occurred DESC);
+CREATE INDEX IF NOT EXISTS creator_events_expiry ON creator_events(occurred);
+CREATE INDEX IF NOT EXISTS creator_events_ip_expiry ON creator_events(occurred) WHERE ip IS NOT NULL;

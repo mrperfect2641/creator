@@ -7,6 +7,8 @@ const url =
 const env = [
   "# Local defaults. Use HTTPS and live SMTP credentials for deployment.",
   "APP_URL=http://localhost:3000",
+  "SITE_URL=",
+  "ANALYTICS_IP_HEADER=",
   "DATABASE_URL=" + url,
   "RESET_SECRET=" + randomBytes(32).toString("hex"),
   'SMTP_HOST=""',

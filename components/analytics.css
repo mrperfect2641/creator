@@ -1,0 +1,444 @@
+.insights {
+  --gap: clamp(12px, 1.25vw, 22px);
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.insights .page-head {
+  flex-wrap: wrap;
+  margin-bottom: 23px;
+}
+.ins-tools,
+.ins-between,
+.ins-between span,
+.ins-between button,
+.ins-grid span,
+.ins-grid strong,
+.ins-convert,
+.ins-event,
+.ins-pager,
+.ins-tabs {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ins-tools {
+  flex-wrap: wrap;
+}
+.ins-tools .btn {
+  min-height: 40px;
+  padding-inline: 13px;
+}
+.ins-tools select {
+  font-weight: 550;
+}
+.ins-between,
+.ins-convert {
+  justify-content: space-between;
+}
+.ins-box {
+  border-radius: 17px;
+  border: 1px solid var(--border);
+  padding: clamp(17px, 2cqw, 28px);
+  background: #fff;
+  box-shadow: 0 2px 4px #16112b04;
+}
+.ins-grid,
+.ins-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.ins-grid span {
+  font-weight: 520;
+  color: #535362;
+  font-size: 13px;
+}
+.ins-kpi {
+  text-align: left;
+  position: relative;
+  padding: clamp(14px, 1.6cqw, 22px);
+}
+.ins-kpi:hover {
+  transform: translateY(-2px);
+}
+.ins-kpi[aria-pressed="true"] {
+  border-color: #a38aec;
+  background: linear-gradient(130deg, #f7f4ff, white);
+  box-shadow: 0 0 0 2px #7844ff0d;
+}
+.ins-kpi i,
+.ins-event i {
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  width: 32px;
+  height: 32px;
+  background: #eee9ff;
+  color: #663bd9;
+  flex: none;
+}
+.ins-kpi:nth-child(2) i,
+.ins-event i[data-kind="click"] {
+  background: #e8f2ff;
+  color: #2769bf;
+}
+.ins-kpi:nth-child(3) i,
+.ins-event i[data-kind="form"] {
+  background: #fff2dc;
+  color: #aa5a09;
+}
+.ins-kpi:nth-child(4) i,
+.ins-event i[data-kind="request"] {
+  background: #def7ed;
+  color: #057554;
+}
+.ins-kpi strong,
+.ins-income strong {
+  font-size: clamp(26px, 3cqw, 38px);
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+  margin: 15px 0 5px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.ins-kpi strong small {
+  background: #e4f8ee;
+  color: #09754d;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: normal;
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+.ins-kpi strong small[data-negative="true"] {
+  background: #ffeded;
+  color: #b33142;
+}
+.ins-overview {
+  grid-template-columns: minmax(0, 1.86fr) minmax(280px, 1fr);
+  margin-top: var(--gap);
+}
+.ins-trend,
+.ins-income {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.ins-plot {
+  height: 175px;
+  position: relative;
+  margin: 30px 19px 50px 36px;
+  font-size: 11px;
+  color: var(--sub);
+}
+.ins-plot svg,
+.ins-plot button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ins-axis {
+  position: absolute;
+  width: 100%;
+  border-top: 1px dashed #e8e8ee;
+}
+.ins-axis span {
+  position: absolute;
+  right: 102%;
+  transform: translateY(-50%);
+}
+.ins-plot button {
+  transform: translateX(-50%);
+  cursor: crosshair;
+}
+.ins-plot button i,
+.ins-plot button b {
+  position: absolute;
+  left: 50%;
+  z-index: 1;
+}
+.ins-plot button i {
+  transform: translate(-50%, 50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--purple);
+  border: 2px solid white;
+  box-shadow: 0 0 0 2px #784dfa33;
+}
+.ins-plot button b {
+  top: -24px;
+  background: #1c1b29;
+  color: white;
+  padding: 5px 9px;
+  border-radius: 7px;
+  white-space: nowrap;
+  z-index: 2;
+}
+.ins-dates {
+  position: absolute;
+  top: calc(100% + 13px);
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+}
+.ins-zero {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: white;
+  padding: 5px 10px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.ins-convert {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  color: var(--sub);
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.ins-convert div {
+  color: var(--ink);
+  font-weight: 550;
+}
+.ins-convert b {
+  font-size: 17px;
+  margin-right: 6px;
+}
+.ins-income {
+  background:
+    radial-gradient(ellipse at 110% -20%, #7950ec, transparent 64%),
+    linear-gradient(135deg, #312355, #1c1835);
+  border: 0;
+  color: white;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.ins-income strong {
+  display: block;
+  margin-bottom: -4px;
+}
+.ins-income p,
+.ins-income small {
+  color: #dedaf5;
+  font-size: 12px;
+}
+.ins-income span {
+  color: #f2efff;
+}
+.ins-income svg {
+  color: #c0a7ff;
+}
+.ins-income .ins-between:nth-of-type(4) svg {
+  color: #6edcc3;
+}
+.ins-split {
+  height: 8px;
+  display: flex;
+  background: #ffffff21;
+  overflow: hidden;
+  border-radius: 9px;
+  margin: 10px 0;
+}
+.ins-split div {
+  background: #b495ff;
+  transition: width 0.3s;
+}
+.ins-split div + div {
+  background: #6edcc3;
+}
+.ins-lifetime {
+  margin-top: 5px;
+  border-top: 1px solid #ffffff26;
+  padding-top: 14px;
+  font-size: 16px;
+}
+.ins-calls,
+.ins-log,
+.ins-error {
+  margin-top: var(--gap);
+}
+.ins-calls .ins-between button,
+.ins-ip {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--purple);
+}
+.ins-calls .ins-grid {
+  margin: 20px 0 16px;
+}
+.ins-calls .ins-grid > div + div {
+  border-left: 1px solid var(--border);
+  padding-left: 18px;
+}
+.ins-calls .ins-grid svg {
+  color: var(--purple);
+}
+.ins-calls b,
+.ins-event small {
+  display: block;
+}
+.ins-calls b {
+  font-size: 25px;
+  margin-top: 5px;
+}
+.ins-log .ins-between {
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.ins-tabs {
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 4px;
+  gap: 2px;
+}
+.ins-tabs button,
+.ins-pager button {
+  padding: 8px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--sub);
+}
+.ins-tabs button[aria-pressed="true"],
+.ins-pager button {
+  background: white;
+  box-shadow: 0 1px 4px #1112;
+  color: var(--ink);
+}
+.ins-event {
+  border-bottom: 1px solid #eeeef3;
+  padding: 14px 0;
+  gap: 12px;
+  font-size: 13px;
+}
+.ins-event svg {
+  width: 16px;
+}
+.ins-event div {
+  flex: 1;
+}
+.ins-event code {
+  max-width: 42%;
+  color: #595970;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.ins-pager {
+  justify-content: flex-end;
+  font-size: 12px;
+  padding-top: 16px;
+}
+.ins-log p,
+.ins-loading {
+  text-align: center;
+  padding: 38px 12px;
+  color: var(--sub);
+}
+.ins-error {
+  color: var(--danger);
+  margin-bottom: 15px;
+}
+@container (max-width:850px) {
+  .ins-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ins-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ins-calls .ins-grid > div:nth-child(3) {
+    border: 0;
+    padding-left: 0;
+  }
+  .ins-calls .ins-grid {
+    row-gap: 20px;
+  }
+  .ins-income {
+    gap: 7px;
+  }
+}
+@container (max-width:480px) {
+  .ins-tools {
+    gap: 5px;
+    width: 100%;
+  }
+  .ins-tools .btn,
+  .ins-tools select {
+    font-size: 12px;
+    padding-inline: 8px;
+    gap: 5px;
+  }
+  .ins-kpi span {
+    flex-direction: column;
+    align-items: start;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .ins-kpi strong {
+    margin-top: 9px;
+  }
+  .ins-grid small {
+    font-size: 11px;
+  }
+  .ins-plot {
+    margin-inline: 26px 8px;
+    height: 145px;
+  }
+  .ins-dates {
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  .ins-calls .ins-grid span {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .ins-calls .ins-grid > div + div {
+    padding-left: 9px;
+  }
+  .ins-tabs button {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  .ins-event {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .ins-event code {
+    width: 100%;
+    max-width: none;
+    padding-left: 39px;
+  }
+  .ins-log .ins-between {
+    gap: 16px;
+  }
+}
+.ins-outcomes {
+  margin-top: var(--gap);
+}
+.ins-outcomes > small {
+  display: block;
+  margin: 6px 0 16px;
+}
+.ins-outcomes .ins-grid > div {
+  padding: 12px 14px;
+  background: #f7f7fa;
+  border-radius: 12px;
+}
+.ins-outcomes b {
+  display: block;
+  font-size: 22px;
+  margin-top: 4px;
+}
+.ins-outcomes .ins-grid > div:first-child {
+  background: #eef9f5;
+  color: var(--green);
+}
+@container (max-width:480px) {
+  .ins-outcomes span {
+    font-size: 12px;
+  }
+}

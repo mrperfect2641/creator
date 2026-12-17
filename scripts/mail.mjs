@@ -1,7 +1,12 @@
 import { createHmac } from "node:crypto";
 import nodemailer from "nodemailer";
 import { setTimeout as sleep } from "node:timers/promises";
-import { createPool, validate, testing, origin } from "../lib/database.mjs";
+import {
+  createPool,
+  validate,
+  testing,
+  publicOrigin,
+} from "../lib/database.mjs";
 const verify = process.argv.includes("--verify");
 if (verify) process.env.NODE_ENV = "production";
 validate();
@@ -9,6 +14,7 @@ const host = testing ? "127.0.0.1" : process.env.SMTP_HOST;
 const port = testing ? 2527 : Number(process.env.SMTP_PORT);
 const local =
   host === "127.0.0.1" && process.env.NODE_ENV !== "production" && !verify;
+const mailOrigin = publicOrigin(process.env, !local);
 const from = testing
   ? "test@example.test"
   : process.env.EMAIL_FROM || process.env.SMTP_FROM;
@@ -56,11 +62,9 @@ async function deliver() {
     const signature = createHmac("sha256", process.env.RESET_SECRET)
       .update(job.reset_id)
       .digest("hex");
-    const configured = (process.env.APP_URL || origin).replace(/\/$/, "");
-    const saved = String(job.body || "").replace(/\/$/, "");
-    const base = /^https?:\/\/[^/]+$/.test(saved) ? saved : configured;
+    // Older queue entries may contain the URL of a development server.
     const link =
-      base + "/?view=welcome#reset=" + job.reset_id + "." + signature;
+      mailOrigin + "/?view=welcome#reset=" + job.reset_id + "." + signature;
     text =
       "Choose a new password for your Creators.app account using this single-use link. It expires 15 minutes after your request.\n\n" +
       link +
@@ -73,7 +77,7 @@ async function deliver() {
       subject: job.subject,
       text,
       textEncoding: "base64",
-      messageId: "<" + job.id + "@" + new URL(origin).hostname + ">",
+      messageId: "<" + job.id + "@" + new URL(mailOrigin).hostname + ">",
     });
     await pool.query("DELETE FROM mail_queue WHERE id=$1", [job.id]);
   } catch {
@@ -102,6 +106,13 @@ try {
           await pool.query("DELETE FROM " + table + " WHERE expires<=$1", [
             Date.now(),
           ]);
+        await pool.query(
+          "UPDATE creator_events SET ip=NULL WHERE ip IS NOT NULL AND occurred<$1",
+          [Date.now() - 30 * 86400000],
+        );
+        await pool.query("DELETE FROM creator_events WHERE occurred<$1", [
+          Date.now() - 180 * 86400000,
+        ]);
         nextSweep = Date.now() + 60000;
       }
       if (!(await deliver())) await sleep(1000);

@@ -1,9 +1,16 @@
+import { entrySchema, balance } from "@/lib/wallet";
+import {
+  readTraffic,
+  recordVisit,
+  recordRequest,
+} from "@/lib/analytics-server";
 import { digest, getPool, session as issueSession, welcome } from "@/lib/auth";
-import { testing, validate, origin } from "@/lib/database.mjs";
+import { testing, validate, origin, emailOrigin } from "@/lib/database.mjs";
 import type { PoolClient } from "pg";
 import { promisify } from "node:util";
 import { randomUUID, createHmac, scrypt, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { siteSchema, themeSchema } from "@/lib/site";
 import { z } from "zod";
 import {
   type Workspace,
@@ -76,7 +83,17 @@ async function processAction(
     );
   }
   async function login(email: string) {
-    return issueSession(db, id, email, json((await byEmail(email)).data));
+    const data = (await byEmail(email)).data;
+    const linked = await db.query(
+      "SELECT 1 FROM google_accounts WHERE email=$1",
+      [email],
+    );
+    return issueSession(
+      db,
+      id,
+      email,
+      json({ ...data, google: !!linked.rowCount }),
+    );
   }
   if (action === "logout") {
     await db.query("DELETE FROM sessions WHERE id=$1", [id]);
@@ -147,7 +164,7 @@ async function processAction(
       reset.email,
       "Your password was changed",
       "Your Creators.app password was reset. If you did not request this, reset your password immediately at " +
-        origin,
+        emailOrigin,
     );
     const response = json({});
     response.cookies.delete("creator_session");
@@ -169,7 +186,7 @@ async function processAction(
         await queue(
           email,
           "Reset your Creators.app password",
-          origin.replace(/\/$/, ""),
+          emailOrigin,
           rid,
         );
       }
@@ -205,7 +222,12 @@ async function processAction(
     }
     return login(email);
   }
-  const guest = action === "public" || action === "request";
+  if (action === "traffic") {
+    await recordVisit(db, req, input, id);
+    return json({ ok: true });
+  }
+  const guest =
+    action === "enquiry" || action === "public" || action === "request";
   const session = guest
     ? null
     : (
@@ -214,6 +236,16 @@ async function processAction(
           [id, now],
         )
       ).rows[0];
+  if (action === "analytics") {
+    check(session, "Sign in first.");
+    const {
+      rows: [creator],
+    } = await db.query(
+      "SELECT data->'config'->>'zone' AS zone FROM creators WHERE email=$1",
+      [session.email],
+    );
+    return json(await readTraffic(db, session.email, creator.zone, input));
+  }
   if (action === "username") {
     check(session, "Sign in first.");
     return json({
@@ -222,7 +254,7 @@ async function processAction(
     });
   }
   const row = guest
-    ? await byName(String(input.username), action === "request")
+    ? await byName(String(input.username), action !== "public")
     : session && (await byEmail(session.email, action !== "load"));
   if (!row && !guest && action === "load") return json(null);
   check(
@@ -230,6 +262,13 @@ async function processAction(
     guest ? "This booking page is unavailable." : "Please sign in again.",
   );
   const w: Workspace = row.data;
+  async function present() {
+    const linked = await db.query(
+      "SELECT 1 FROM google_accounts WHERE email=$1",
+      [row.email],
+    );
+    return json({ ...w, google: !!linked.rowCount });
+  }
   async function save() {
     w.version++;
     await db.query("UPDATE creators SET data=$1, username=$2 WHERE email=$3", [
@@ -237,9 +276,25 @@ async function processAction(
       w.profile?.username ?? null,
       row.email,
     ]);
-    return json(w);
+    return present();
   }
-  if (action === "load") return json(w);
+  if (action === "load") return present();
+  if (action === "enquiry") {
+    check(
+      w.profile && (w.site?.published ?? w.ready),
+      "This website is unavailable.",
+    );
+    const email = z.email().max(200).parse(input.email);
+    const message = z.string().trim().min(1).max(800).parse(input.message);
+    w.enquiries ??= [];
+    check(
+      w.enquiries.length < 200,
+      "This inbox is full. Please try again later.",
+    );
+    w.enquiries.unshift({ id: randomUUID(), email, message, created: now });
+    await save();
+    return json({ ok: true });
+  }
   if (guest || action === "schedule") {
     check(w.ready && w.profile, "This creator hasn’t opened bookings yet.");
     const { zone, week, blocked, services, buffer, horizon, notice } = w.config;
@@ -253,6 +308,7 @@ async function processAction(
         }));
       return json({
         profile: w.profile,
+        hasSite: w.site?.published ?? true,
         config: {
           zone,
           week,
@@ -274,6 +330,7 @@ async function processAction(
     const details = z
       .object({
         brand: z.boolean().optional(),
+        contact: z.string().trim().max(70).optional(),
         name: z.string().trim().min(2).max(70),
         handle: z.email().max(150),
         message: z.string().trim().max(300),
@@ -317,6 +374,8 @@ async function processAction(
     w.calls.unshift({
       id: randomUUID(),
       brand: managed || details.brand,
+      contact:
+        managed || details.brand ? details.contact || undefined : undefined,
       repeat,
       name: details.name,
       handle: details.handle,
@@ -329,6 +388,7 @@ async function processAction(
       status: managed ? "Confirmed" : "Pending",
     });
     if (managed) return save();
+    await recordRequest(db, req, input, row.email, now);
     if (!w.demo && z.email().safeParse(row.email).success)
       await queue(
         row.email,
@@ -336,7 +396,7 @@ async function processAction(
         "A new " +
           service.type.toLowerCase() +
           " call request is ready to review.\n\n" +
-          origin +
+          emailOrigin +
           "/?view=bookings",
       );
     await save();
@@ -350,7 +410,21 @@ async function processAction(
           !(await byName(profile.username))),
       "This username is already taken.",
     );
-    w.profile = profile;
+    w.profile = w.profile
+      ? { ...profile, color: w.profile.color, font: w.profile.font }
+      : profile;
+  } else if (action === "removeEnquiry") {
+    w.enquiries = w.enquiries?.filter((item) => item.id !== input.id);
+  } else if (action === "site") {
+    check(w.profile, "Complete your profile first.");
+    check(
+      (w.siteRevision ?? "") === input.revision &&
+        w.profile.username === input.username,
+      "Your website changed in another tab. Reload before saving.",
+    );
+    w.site = siteSchema.parse(input.site);
+    w.siteRevision = randomUUID();
+    w.profile = { ...w.profile, ...themeSchema.parse(input.theme) };
   } else if (action === "config") {
     const cfg = configSchema.parse(input.config);
     check(!invalid(cfg), invalid(cfg));
@@ -368,8 +442,14 @@ async function processAction(
     check(w.demo, "Scenarios are available in the example account.");
     const scenario = String(input.scenario);
     if (scenario === "reset") {
+      await db.query("DELETE FROM creator_events WHERE creator=$1", [
+        row.email,
+      ]);
       const version = w.version;
       Object.assign(w, newWorkspace(true), { calls: samples(now), version });
+      delete w.site;
+      delete w.enquiries;
+      delete w.siteRevision;
     } else if (scenario === "setup") {
       w.ready = false;
       w.calls = [];
@@ -418,7 +498,44 @@ async function processAction(
     const c = w.calls.find((c) => c.id === input.id);
     check(c, "Booking unavailable.");
     const s = state(c, now);
-    if (action === "star") {
+    if (action === "receipt" || action === "voidReceipt") {
+      const records = (c.receipts ??= []);
+      check(
+        input.revision === records.map((r) => r.voided ?? r.id).join(","),
+        "Payment history changed. Reopen the booking and try again.",
+      );
+      const summary = balance(c, now);
+      if (action === "voidReceipt") {
+        const last = summary.entries.at(-1);
+        check(
+          last && last.id === input.entryId,
+          "Only the latest active entry can be voided.",
+        );
+        last.voided = now;
+      } else {
+        const entry = entrySchema.parse(input.entry);
+        check(
+          entry.date <= dateKey(local(now, w.config.zone)),
+          "Choose today or an earlier date.",
+        );
+        check(
+          records.length < 100 || entry.kind === "Refund",
+          "This booking has reached its entry limit.",
+        );
+        if (entry.kind === "Refund") {
+          check(
+            entry.amount <= summary.net,
+            "Refund exceeds recorded payments.",
+          );
+        } else {
+          check(
+            !summary.cancelled && entry.amount <= c.price - summary.net,
+            "Payment exceeds the remaining booking value or this call is no longer billable.",
+          );
+        }
+        records.push({ ...entry, id: randomUUID(), created: now });
+      }
+    } else if (action === "star") {
       c.starred = z.boolean().parse(input.starred);
     } else if (action === "addEntry") {
       const entry = z
@@ -507,7 +624,7 @@ export async function POST(req: NextRequest) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.length;
-      if (size > 650000) {
+      if (size > 1300000) {
         await reader.cancel();
         return NextResponse.json(
           { error: "Image is too large." },
@@ -522,7 +639,25 @@ export async function POST(req: NextRequest) {
     const pool = getPool();
     db = await pool.connect();
     const action = String(input.action);
-    if (["register", "login", "forgot", "reset", "request"].includes(action)) {
+    if (action === "traffic") {
+      const visitor = z.uuid().parse(input.visitor);
+      const hit = await db.query(
+        "INSERT INTO throttle VALUES($1,1,$2) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN throttle.expires<=$3 THEN 1 ELSE throttle.count+1 END,expires=CASE WHEN throttle.expires<=$3 THEN $2 ELSE throttle.expires END RETURNING count",
+        [digest("visitor:" + visitor), Date.now() + minute, Date.now()],
+      );
+      if (hit.rows[0].count > 60)
+        return new NextResponse(null, { status: 429 });
+    }
+    if (size > 650000 && action !== "site")
+      return NextResponse.json(
+        { error: "Request too large." },
+        { status: 413 },
+      );
+    if (
+      ["register", "login", "forgot", "reset", "request", "enquiry"].includes(
+        action,
+      )
+    ) {
       const identity =
         action === "request"
           ? input.handle
@@ -535,6 +670,13 @@ export async function POST(req: NextRequest) {
         ["total:" + action, 500],
         [digest(action + ":" + target), action === "forgot" ? 4 : 15],
       ];
+      if (action === "enquiry")
+        limits.push([
+          digest(
+            "inbox:" + z.string().max(30).parse(input.username).toLowerCase(),
+          ),
+          30,
+        ]);
       for (const [key, max] of limits) {
         const hit = await db.query(
           "INSERT INTO throttle VALUES($1,1,$2) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN throttle.expires<=$3 THEN 1 ELSE throttle.count+1 END,expires=CASE WHEN throttle.expires<=$3 THEN $2 ELSE throttle.expires END RETURNING count",
