@@ -102,7 +102,12 @@ try {
     let nextSweep = 0;
     while (!stop) {
       if (Date.now() > nextSweep) {
-        for (const table of ["sessions", "throttle", "resets"])
+        for (const table of [
+          "sessions",
+          "admin_sessions",
+          "throttle",
+          "resets",
+        ])
           await pool.query("DELETE FROM " + table + " WHERE expires<=$1", [
             Date.now(),
           ]);
@@ -111,6 +116,13 @@ try {
           [Date.now() - 30 * 86400000],
         );
         await pool.query("DELETE FROM creator_events WHERE occurred<$1", [
+          Date.now() - 180 * 86400000,
+        ]);
+        await pool.query(
+          "UPDATE account_activity SET ip=NULL WHERE ip IS NOT NULL AND occurred<$1",
+          [Date.now() - 30 * 86400000],
+        );
+        await pool.query("DELETE FROM account_activity WHERE occurred<$1", [
           Date.now() - 180 * 86400000,
         ]);
         nextSweep = Date.now() + 60000;

@@ -4,6 +4,7 @@ import { MotionConfig, motion, AnimatePresence } from "motion/react";
 import { Toaster, toast } from "sonner";
 import { useApp, type View, report, googleErrors } from "@/lib/client";
 import { Shell } from "@/components/shell";
+import { Activity } from "@/components/activity";
 import { Bookings, Reminder } from "@/components/bookings";
 import { Settings } from "@/components/settings";
 import { Welcome, Profile } from "@/components/onboarding";
@@ -81,6 +82,7 @@ export default function Page() {
   const settings = page === "pricing" || page === "availability";
   return (
     <MotionConfig reducedMotion="user">
+      {w && !w.demo && <Activity page={needsProfile ? "onboarding" : page} />}
       <Toaster position="bottom-center" richColors duration={4000} />
       {page === "welcome" ? (
         <>

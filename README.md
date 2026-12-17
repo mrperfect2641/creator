@@ -191,7 +191,13 @@ Sample portraits are stock photos from [Unsplash](https://unsplash.com/license).
 
 ### Analytics
 
-Run `npm run db:migrate` before restarting the application and mail worker. The migration adds the creator_events table and indexes. Tracking begins when the new public pages are served. Historic visits cannot be reconstructed. Keep the mail worker running for scheduled cleanup of IPs after 30 days and traffic events after 180 days.
+Run `npm run db:migrate` before restarting the application and mail worker. The migration adds analytics tables and indexes. Historic visits and earlier registration dates cannot be reconstructed. Keep the mail worker running for scheduled cleanup of IPs after 30 days, activity after 180 days and expired sessions.
+
+### Administrator settings
+
+Set `MASTER_ADMIN_USERNAME` and `MASTER_ADMIN_PASSWORD` in the server environment. Use a unique random password of at least 16 characters. The setup script generates one for fresh installations. Keep both values server-side. Changing either value and restarting all instances invalidates existing administrator sessions. Sessions expire after one hour. Without a trusted IP header, unsuccessful login attempts share one rate limit.
+
+Account activity covers signed-in workspace views, selected control clicks and completed actions. The last seen time reflects the latest recorded event. Browser events are best-effort and may be blocked or inaccurate. Page counts include returning to a visible tab. Dates use the administrator browser’s time zone. Registration dates and signup methods are recorded for new accounts only.
 
 The app stores a random per-creator browser ID in local storage for 90 days. Unique counts estimate browsers, including repeat views once per period. Changing browser, clearing storage or blocking tracking affects those estimates. Signed-in owner visits and editor preview views are excluded. The public request count comes from successful booking transactions, including requests later declined or cancelled. Form conversion counts unique browsers with a form visit followed by a request in the selected period. The date range uses the creator’s calendar timezone. Percent changes compare with the preceding period. Exported CSV files contain only daily traffic aggregates.
 

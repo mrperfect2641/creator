@@ -31,6 +31,7 @@ test("Google buttons start a PKCE redirect and show cancelled sign-in", async ({
 });
 
 test("Google sign-up and repeat sign-in with simulated provider and local PostgreSQL", async () => {
+  Object.assign(process.env, { NODE_ENV: "test" });
   process.loadEnvFile(".env");
   process.env.BOOKING_TEST = "1";
   process.env.GOOGLE_CLIENT_ID = "local-test";

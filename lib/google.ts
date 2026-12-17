@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { origin, validate } from "./database.mjs";
 import { digest, getPool, session, welcome } from "./auth";
+import { recordActivity } from "./activity-server";
 import { newWorkspace } from "./model";
 
 const cookie = "google_flow";
@@ -162,8 +163,8 @@ export async function finishGoogle(req: NextRequest) {
           return fail("missing");
         }
         await db.query(
-          "INSERT INTO creators(email,password,data) VALUES($1,'',$2)",
-          [email, newWorkspace()],
+          "INSERT INTO creators(email,password,data,registered_at,signup_method) VALUES($1,'',$2,$3,'Google')",
+          [email, newWorkspace(), Date.now()],
         );
         await welcome(db, email);
       }
@@ -172,6 +173,12 @@ export async function finishGoogle(req: NextRequest) {
           "INSERT INTO google_accounts(subject,email) VALUES($1,$2)",
           [claims.sub, email],
         );
+      await recordActivity(
+        db,
+        req,
+        email,
+        link ? "link" : existing ? "google" : "googleSignup",
+      );
       const response = await session(
         db,
         sid,

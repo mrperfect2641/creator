@@ -315,6 +315,11 @@ function Auth({
                     ? "Sign in to your creator account."
                     : "Create your account."}
                 </p>
+                <small className="text-[var(--sub)]">
+                  Admins can review signed-in page visits, control clicks,
+                  actions and device type for 180 days, and IP addresses for 30
+                  days.
+                </small>
               </div>
               <div className="flex justify-between items-center">
                 <label htmlFor="identity">

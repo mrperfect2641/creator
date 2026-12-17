@@ -1,0 +1,289 @@
+.ops {
+  background: #f6f7fb;
+  min-height: 100dvh;
+  font-variant-numeric: tabular-nums;
+}
+.ops section {
+  background: white;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.ops small,
+.ops p {
+  color: var(--sub);
+  font-size: 13px;
+  display: block;
+}
+.ops p[role="alert"] {
+  color: var(--danger);
+  padding: 12px;
+}
+.ops.gate {
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background:
+    radial-gradient(ellipse at top, #ece8ff, transparent 70%), #f7f7fb;
+}
+.ops.gate section {
+  width: min(420px, 100%);
+  padding: clamp(20px, 4vw, 36px);
+  box-shadow: 0 20px 70px #2316520e;
+}
+.ops.gate section > svg {
+  margin: 36px 0 14px;
+}
+.ops.gate h1 {
+  font-size: 25px;
+  margin-bottom: 22px;
+}
+.ops.gate form {
+  display: grid;
+  gap: 20px;
+}
+.ops.gate input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.opsbar,
+.opstitle,
+.opstools,
+.opsfoot,
+.opstabs,
+.opspages {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.opsbar,
+.opstitle {
+  justify-content: space-between;
+}
+.opsbar {
+  background: white;
+  padding: 16px max(4%, (100% - 1440px)/2);
+  border-bottom: 1px solid var(--border);
+}
+.opsbody {
+  width: min(92%, 1440px);
+  margin: auto;
+  padding: 36px 0;
+  display: grid;
+  gap: 20px;
+}
+.opstitle h1 {
+  margin-bottom: 6px;
+}
+.opsmetrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+.opsmetrics section {
+  padding: 22px;
+  font-weight: 550;
+}
+.opsmetrics svg {
+  float: right;
+  color: #6442cb;
+}
+.opsmetrics b {
+  display: block;
+  font-size: 32px;
+  letter-spacing: -0.05em;
+  margin-top: 6px;
+}
+.opsmetrics section:first-child {
+  background: linear-gradient(120deg, #302056, #6543c4);
+  color: white;
+}
+.opsmetrics section:first-child :is(svg, small) {
+  color: #eeeaff;
+}
+.opspages {
+  padding: 22px;
+  gap: 28px;
+}
+.opspages > div:not(:first-child) {
+  flex: 1 1 100px;
+  text-transform: capitalize;
+}
+.opspages strong {
+  margin-right: 6px;
+}
+.opspages div div {
+  background: #eeebfa;
+  border-radius: 8px;
+  margin-top: 8px;
+}
+.opspages i {
+  display: block;
+  height: 6px;
+  border-radius: 8px;
+  background: #7756e4;
+}
+.opstabs {
+  gap: 24px;
+  border-bottom: 1px solid var(--border);
+  padding: 0 22px;
+}
+.opstabs button {
+  padding: 18px 0;
+  font-weight: 600;
+  color: var(--sub);
+  border-bottom: 2px solid transparent;
+}
+.opstabs button[aria-pressed="true"],
+.opslink,
+.opsuser:hover {
+  color: #5f38ce;
+  border-color: currentColor;
+}
+.opstools,
+.opsfoot {
+  padding: 18px 22px;
+}
+.opstools input[type="search"] {
+  flex: 1 1 220px;
+  width: auto;
+}
+.opstools label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.opstools input[type="date"],
+.opstools select {
+  width: auto;
+}
+.opstools button {
+  height: auto;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.ops table {
+  width: 100%;
+  text-align: left;
+  font-size: 13px;
+  border-collapse: collapse;
+}
+.ops th {
+  background: #f8f8fb;
+  color: var(--sub);
+  font-weight: 550;
+}
+.ops th,
+.ops td {
+  padding: 14px 18px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+}
+.ops td:first-child {
+  width: 26%;
+  max-width: 320px;
+}
+.ops td small {
+  margin-top: 3px;
+  font-size: 12px;
+}
+.ops td span {
+  background: #f0ecff;
+  color: #5938bd;
+  border-radius: 7px;
+  padding: 3px 8px;
+  font-weight: 550;
+  display: inline-block;
+}
+.ops tbody tr:hover {
+  background: #fcfbff;
+}
+.opsuser {
+  text-align: left;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.opsuser svg {
+  display: inline;
+  color: var(--purple);
+}
+.opsfoot small {
+  margin-right: auto;
+}
+.opsblank {
+  text-align: center;
+  padding: 44px;
+}
+@media (max-width: 950px) {
+  .opsmetrics {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .opsmetrics section {
+    padding: 16px;
+    font-size: 13px;
+  }
+  .ops table,
+  .ops tbody,
+  .ops tr {
+    display: block;
+  }
+  .ops thead {
+    display: none;
+  }
+  .ops tr {
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+  }
+  .ops td,
+  .ops td:first-child {
+    display: grid;
+    grid-template-columns: 30% 1fr;
+    gap: 10px;
+    width: 100%;
+    max-width: none;
+    padding: 6px 0;
+    border: none;
+  }
+  .ops td:before {
+    content: attr(data-label);
+    color: var(--sub);
+  }
+}
+@media (max-width: 600px) {
+  .opsmetrics svg {
+    float: none;
+    margin-bottom: 7px;
+  }
+  .opstools,
+  .opsfoot,
+  .opspages {
+    padding: 14px;
+    gap: 10px;
+  }
+  .opstools label {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .opstabs {
+    gap: 12px;
+    justify-content: space-between;
+    padding: 0 14px;
+  }
+  .opspages > div:first-child {
+    width: 100%;
+  }
+  .opsbody {
+    padding-top: 22px;
+  }
+  .opsfoot small {
+    width: 100%;
+  }
+  .opsbar .brand {
+    font-size: 16px;
+  }
+}

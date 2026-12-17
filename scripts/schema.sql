@@ -21,3 +21,16 @@ CREATE TABLE IF NOT EXISTS creator_events(
 CREATE INDEX IF NOT EXISTS creator_events_time ON creator_events(creator,occurred DESC);
 CREATE INDEX IF NOT EXISTS creator_events_expiry ON creator_events(occurred);
 CREATE INDEX IF NOT EXISTS creator_events_ip_expiry ON creator_events(occurred) WHERE ip IS NOT NULL;
+ALTER TABLE creators ADD COLUMN IF NOT EXISTS registered_at bigint;
+ALTER TABLE creators ADD COLUMN IF NOT EXISTS signup_method text;
+CREATE TABLE IF NOT EXISTS admin_sessions(
+ id text PRIMARY KEY, expires bigint NOT NULL
+);
+CREATE TABLE IF NOT EXISTS account_activity(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ email text NOT NULL REFERENCES creators(email) ON DELETE CASCADE,
+ occurred bigint NOT NULL, kind text NOT NULL, label text NOT NULL,
+ page text, area text, device text, ip inet
+);
+CREATE INDEX IF NOT EXISTS activity_recent ON account_activity(occurred DESC,id DESC);
+CREATE INDEX IF NOT EXISTS activity_account ON account_activity(email,occurred DESC,id DESC);

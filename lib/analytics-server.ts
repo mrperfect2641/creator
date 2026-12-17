@@ -7,7 +7,7 @@ import { testing } from "./database.mjs";
 import { dateKey, local, at } from "./model";
 import { subDays } from "date-fns";
 
-function address(req: Request) {
+export function address(req: Request) {
   const key = testing
     ? "x-real-ip"
     : process.env.ANALYTICS_IP_HEADER?.trim().toLowerCase();

@@ -1,4 +1,7 @@
 import { defineConfig } from "@playwright/test";
+import { randomBytes } from "node:crypto";
+const password = (process.env.ADMIN_TEST_PASSWORD ??=
+  randomBytes(24).toString("hex"));
 export default defineConfig({
   testDir: "./tests",
   testMatch: "*.e2e.ts",
@@ -17,6 +20,9 @@ export default defineConfig({
     url: "http://127.0.0.1:3037",
     env: {
       BOOKING_TEST: "1",
+      NODE_ENV: "development",
+      MASTER_ADMIN_USERNAME: "operator",
+      MASTER_ADMIN_PASSWORD: password,
       GOOGLE_CLIENT_ID: "local-test",
       GOOGLE_CLIENT_SECRET: "local-test",
     },

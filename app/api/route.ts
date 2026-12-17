@@ -5,6 +5,7 @@ import {
   recordRequest,
 } from "@/lib/analytics-server";
 import { digest, getPool, session as issueSession, welcome } from "@/lib/auth";
+import { recordActivity } from "@/lib/activity-server";
 import { testing, validate, origin, emailOrigin } from "@/lib/database.mjs";
 import type { PoolClient } from "pg";
 import { promisify } from "node:util";
@@ -83,6 +84,7 @@ async function processAction(
     );
   }
   async function login(email: string) {
+    await recordActivity(db, req, email, action);
     const data = (await byEmail(email)).data;
     const linked = await db.query(
       "SELECT 1 FROM google_accounts WHERE email=$1",
@@ -96,7 +98,12 @@ async function processAction(
     );
   }
   if (action === "logout") {
-    await db.query("DELETE FROM sessions WHERE id=$1", [id]);
+    const ended = await db.query(
+      "DELETE FROM sessions WHERE id=$1 RETURNING email,expires",
+      [id],
+    );
+    if (ended.rows[0]?.expires > now)
+      await recordActivity(db, req, ended.rows[0].email, action);
     const res = json({});
     res.cookies.set("creator_session", "out", {
       httpOnly: true,
@@ -194,11 +201,10 @@ async function processAction(
     }
     if (action === "register") {
       const password = await hash(passwordRule.parse(input.password));
-      await db.query("INSERT INTO creators VALUES($1,$2,NULL,$3)", [
-        email,
-        password,
-        newWorkspace(),
-      ]);
+      await db.query(
+        "INSERT INTO creators(email,password,username,data,registered_at,signup_method) VALUES($1,$2,NULL,$3,$4,'Email')",
+        [email, password, newWorkspace(), now],
+      );
       await welcome(db, email);
     } else {
       check(action === "login", "Invalid action.");
@@ -236,6 +242,11 @@ async function processAction(
           [id, now],
         )
       ).rows[0];
+  if (action === "activity") {
+    check(session, "Sign in first.");
+    await recordActivity(db, req, session.email, action, input);
+    return json({ ok: true });
+  }
   if (action === "analytics") {
     check(session, "Sign in first.");
     const {
@@ -270,6 +281,7 @@ async function processAction(
     return json({ ...w, google: !!linked.rowCount });
   }
   async function save() {
+    if (!guest) await recordActivity(db, req, row.email, action);
     w.version++;
     await db.query("UPDATE creators SET data=$1, username=$2 WHERE email=$3", [
       w,
