@@ -20,7 +20,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "test": "vitest run",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json",
     "test:e2e": "playwright test",
     "format": "prettier --write app components lib tests next.config.ts playwright.config.ts postcss.config.mjs package.json tsconfig.json"
   },
