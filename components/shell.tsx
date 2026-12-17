@@ -19,7 +19,14 @@ import {
   SlidersHorizontal,
   Settings2,
 } from "lucide-react";
-import { useApp, useWorkspace, linkFor, report, type View } from "@/lib/client";
+import {
+  useApp,
+  useWorkspace,
+  linkFor,
+  report,
+  openGoogle,
+  type View,
+} from "@/lib/client";
 import { Brand, Avatar, Pop, Item, Modal, Button } from "./ui";
 import { toast } from "sonner";
 const groups = [
@@ -127,6 +134,12 @@ export function Shell({ children }: { children: ReactNode }) {
           <UserRound />
           Edit profile
         </Item>
+        {!w.demo && (
+          <Item onClick={() => openGoogle("link").catch(report)}>
+            <ExternalLink />
+            Connect Google
+          </Item>
+        )}
         <Item onClick={() => route("customize")}>
           <Palette />
           Customize website

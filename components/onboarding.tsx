@@ -18,7 +18,14 @@ import {
   Wallet,
 } from "lucide-react";
 import { Brand, Modal, Button, FieldError, Avatar } from "./ui";
-import { useApp, useWorkspace, api, report } from "@/lib/client";
+import {
+  useApp,
+  useWorkspace,
+  api,
+  report,
+  openGoogle,
+  googleErrors,
+} from "@/lib/client";
 import {
   emptyProfile,
   websiteFonts,
@@ -125,24 +132,24 @@ function Landing({ open, signIn }: { open: () => void; signIn: () => void }) {
   );
 }
 type Step =
-  | "email"
-  | "mobile"
-  | "otp"
-  | "create"
-  | "login"
-  | "forgot"
-  | "sent"
-  | "reset"
-  | "social";
+  "email" | "mobile" | "otp" | "create" | "login" | "forgot" | "sent" | "reset";
 export function Welcome() {
   const [token, setToken] = useState(() =>
     new URLSearchParams(location.hash.slice(1)).get("reset"),
   );
-  const [login, setLogin] = useState(true);
+  const [authError, setAuthError] = useState(() => {
+    const reason = new URLSearchParams(location.search).get("google");
+    return reason && Object.hasOwn(googleErrors, reason)
+      ? googleErrors[reason]
+      : "";
+  });
+  const [login, setLogin] = useState(
+    () => !new URLSearchParams(location.search).has("signup"),
+  );
   useEffect(() => {
-    if (token) history.replaceState({}, "", "/?view=welcome");
-  }, [token]);
-  const [show, setShow] = useState(!!token);
+    if (token || authError) history.replaceState({}, "", "/?view=welcome");
+  }, [token, authError]);
+  const [show, setShow] = useState(!!token || !!authError);
   useEffect(() => {
     function onHashChange() {
       const reset = new URLSearchParams(location.hash.slice(1)).get("reset");
@@ -170,10 +177,12 @@ export function Welcome() {
         <Auth
           key={token ?? "auth"}
           token={token}
+          initialError={authError}
           login={login}
           close={() => {
             setShow(false);
             setToken(null);
+            setAuthError("");
           }}
         />
       )}
@@ -181,10 +190,12 @@ export function Welcome() {
   );
 }
 function Auth({
+  initialError,
   close,
   token,
   login,
 }: {
+  initialError: string;
   login: boolean;
   close: () => void;
   token: string | null;
@@ -194,11 +205,10 @@ function Auth({
     [mobile, setMobile] = useState(""),
     [password, setPassword] = useState(""),
     [visible, setVisible] = useState(false),
-    [error, setError] = useState(""),
+    [error, setError] = useState(initialError),
     [code, setCode] = useState(""),
     [resend, setResend] = useState(0),
-    [busy, setBusy] = useState(false),
-    [provider, setProvider] = useState("");
+    [busy, setBusy] = useState(false);
   const { mutate, go, now } = useApp();
   const wait = Math.max(0, Math.ceil((resend - now) / 1000));
   function next(s: Step) {
@@ -219,6 +229,7 @@ function Auth({
       if (step === "email") {
         const issue = emailIssue(email);
         if (issue) throw Error(issue);
+        setEmail(email.trim());
         next(login ? "login" : "create");
       } else if (step === "mobile") {
         if (mobile.length !== 10)
@@ -230,8 +241,7 @@ function Auth({
         await api("forgot", { email });
         next("sent");
         setResend(Date.now() + 30000);
-      } else if (step === "social") enter(await mutate("demo"));
-      else {
+      } else {
         if (
           step !== "login" &&
           (password.length < 8 ||
@@ -351,27 +361,49 @@ function Auth({
               >
                 {step === "email" ? "Continue with Email" : "Send code"}
               </Button>
-              {testMode && step === "email" && (
+              {step === "email" && (
                 <div className="stack social">
-                  {["Google", "Apple"].map((name) => (
-                    <Button
-                      key={name}
-                      variant="outline"
-                      onClick={() => {
-                        setProvider(name);
-                        next("social");
-                      }}
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setError("");
+                      try {
+                        await openGoogle(login ? "signin" : "signup");
+                      } catch (err) {
+                        setError((err as Error).message);
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      width="18"
+                      height="18"
+                      stroke="none"
                     >
-                      {name === "Google" ? (
-                        <b className="google">G</b>
-                      ) : (
-                        <svg viewBox="0 0 24 24" fill="currentColor">
-                          <path d="M17 12c0-2 1-3 3-4-1-2-4-3-6-2l-2 1-3-1C5 5 2 9 3 14s4 9 6 9l3-1 3 1c3 0 5-5 6-7-2 0-4-2-4-4ZM12 6c3 0 5-3 5-6-3 0-5 3-5 6Z" />
-                        </svg>
-                      )}
-                      Sign in with {name}
-                    </Button>
-                  ))}
+                      <path
+                        fill="#4285F4"
+                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.09-1.93 3.28-4.77 3.28-8.09z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.84 14.1a6.58 6.58 0 010-4.2V7.06H2.18a11 11 0 000 9.88z"
+                      />
+                      <path
+                        fill="#EA4335"
+                        d="M12 5.38c1.62 0 3.06.56 4.2 1.64l3.15-3.15C17.45 2.1 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06L5.84 9.9C6.71 7.3 9.14 5.38 12 5.38z"
+                      />
+                    </svg>
+                    {login ? "Sign in with Google" : "Sign up with Google"}
+                  </Button>
                 </div>
               )}
             </>
@@ -393,7 +425,7 @@ function Auth({
               >
                 <ArrowLeft />
               </Button>
-              {email && step !== "social" && step !== "otp" && (
+              {email && step !== "otp" && (
                 <div className="identity">
                   {email}
                   <Button variant="text" onClick={() => next("email")}>
@@ -544,9 +576,7 @@ function Auth({
                   </Button>
                 </>
               )}
-              {(step === "forgot" || step === "sent") && (
-                <FieldError>{error}</FieldError>
-              )}
+
               {step === "forgot" && (
                 <>
                   <h2>Reset your password</h2>
@@ -573,18 +603,7 @@ function Auth({
                   </Button>
                 </>
               )}
-              {step === "social" && (
-                <>
-                  <h2>Continue with {provider}</h2>
-                  <p>
-                    This preview uses the shared sample creator. No {provider}{" "}
-                    account is connected.
-                  </p>
-                  <Button type="submit" busy={busy}>
-                    Open demo account
-                  </Button>
-                </>
-              )}
+
               {!pass && step !== "otp" && <FieldError>{error}</FieldError>}
             </>
           )}

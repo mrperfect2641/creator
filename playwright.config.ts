@@ -15,7 +15,11 @@ export default defineConfig({
   webServer: {
     command: "npm run db:migrate && npm run dev:test",
     url: "http://127.0.0.1:3037",
-    env: { BOOKING_TEST: "1" },
+    env: {
+      BOOKING_TEST: "1",
+      GOOGLE_CLIENT_ID: "local-test",
+      GOOGLE_CLIENT_SECRET: "local-test",
+    },
     reuseExistingServer: false,
     timeout: 120000,
   },

@@ -1,6 +1,23 @@
 import { create } from "zustand";
 import { toast } from "sonner";
 import type { Workspace } from "./model";
+export async function openGoogle(mode: "signin" | "signup" | "link") {
+  const res = await fetch("/api/google?mode=" + mode, { method: "POST" });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.url)
+    throw Error(data?.error || "Could not start Google sign-in. Try again.");
+  location.assign(data.url);
+}
+export const googleErrors: Record<string, string> = {
+  expired: "Your Google sign-in expired. Please try again.",
+  cancelled: "Google sign-in was cancelled. You can try again or use email.",
+  failed: "Google sign-in failed. Please try again or use email.",
+  unverified: "Choose a Google account with a verified email.",
+  mismatch: "Choose the Google account that matches your creator email.",
+  link: "Sign in with your password first, then choose Connect Google in your account menu.",
+  missing:
+    "User does not exist. Choose Join as a Creator to sign up with Google.",
+};
 export async function api<T = Workspace>(
   action: string,
   data: object = {},

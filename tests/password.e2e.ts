@@ -12,6 +12,7 @@ test("SMTP reset link changes password once and revokes sessions", async ({
   const post = (action: string, data: object = {}) =>
     request.post("/api", { data: { action, ...data } });
   let url = "";
+  const mail: string[] = [];
   const server = new SMTPServer({
     disabledCommands: ["AUTH", "STARTTLS"],
     authOptional: true,
@@ -20,6 +21,7 @@ test("SMTP reset link changes password once and revokes sessions", async ({
       let raw = "";
       stream.on("data", (chunk) => (raw += chunk));
       stream.on("end", () => {
+        if (raw.includes(email)) mail.push(raw);
         if (
           raw.includes(email) &&
           raw.includes("Reset your Creators.app password")
@@ -51,16 +53,40 @@ test("SMTP reset link changes password once and revokes sessions", async ({
   );
   try {
     expect((await post("register", { email, password })).ok()).toBeTruthy();
+    await expect
+      .poll(() => mail.some((raw) => raw.includes("Welcome to Creators.app")))
+      .toBe(true);
+    expect(
+      (
+        await (
+          await post("login", { email: "missing" + email, password })
+        ).json()
+      ).error,
+    ).toContain("User does not exist");
     await page.goto("/?view=welcome");
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true });
     await button("Sign in").click();
+    await expect(button("Sign in with Google")).toBeVisible();
     await page.getByLabel("Email", { exact: true }).fill(email);
     await button("Continue with Email").click();
+    await page.getByLabel("Password", { exact: true }).fill("incorrect");
+    await button("Log in").click();
+    await expect(page.getByRole("alert")).toContainText(
+      "Incorrect password for this user",
+    );
     await button("Forgot password?").click();
     await button("Send reset link").click();
     await expect(page.getByText("Check your inbox")).toBeVisible();
     await expect.poll(() => !!url, { timeout: 30000 }).toBeTruthy();
+    const first = url;
+    await post("forgot", { email });
+    await expect.poll(() => url !== first).toBe(true);
+    expect(
+      (
+        await post("reset", { token: first.split("#reset=")[1], password })
+      ).ok(),
+    ).toBe(false);
     await page.goto(url);
     await page.getByLabel("Password", { exact: true }).fill(next);
     await button("Save password").click();
@@ -73,6 +99,9 @@ test("SMTP reset link changes password once and revokes sessions", async ({
     ).toBe(false);
     expect((await post("login", { email, password })).ok()).toBe(false);
     expect((await post("login", { email, password: next })).ok()).toBeTruthy();
+    await expect
+      .poll(() => mail.some((raw) => raw.includes("Your password was changed")))
+      .toBe(true);
   } finally {
     worker.kill();
     server.close();

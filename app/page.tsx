@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { MotionConfig, motion, AnimatePresence } from "motion/react";
-import { Toaster } from "sonner";
-import { useApp, type View, report } from "@/lib/client";
+import { Toaster, toast } from "sonner";
+import { useApp, type View, report, googleErrors } from "@/lib/client";
 import { Shell } from "@/components/shell";
 import { Bookings, Reminder } from "@/components/bookings";
 import { Settings } from "@/components/settings";
@@ -33,6 +33,13 @@ export default function Page() {
       .then(() => {
         if (mounted) {
           back();
+          const params = new URLSearchParams(location.search);
+          const result = params.get("google");
+          if (result && params.get("view") === "bookings") {
+            if (result === "linked") toast.success("Google account connected.");
+            else toast.error(googleErrors[result] ?? googleErrors.failed);
+            history.replaceState({}, "", "/?view=bookings");
+          }
           setReady(true);
         }
       })

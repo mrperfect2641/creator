@@ -1,14 +1,8 @@
-import { createPool, testing, validate, origin } from "@/lib/database.mjs";
-import type { Pool, PoolClient } from "pg";
+import { digest, getPool, session as issueSession, welcome } from "@/lib/auth";
+import { testing, validate, origin } from "@/lib/database.mjs";
+import type { PoolClient } from "pg";
 import { promisify } from "node:util";
-import {
-  randomUUID,
-  randomBytes,
-  createHash,
-  createHmac,
-  scrypt,
-  timingSafeEqual,
-} from "node:crypto";
+import { randomUUID, createHmac, scrypt, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import {
@@ -29,12 +23,10 @@ import {
 } from "@/lib/model";
 export const runtime = "nodejs";
 type Row = { email: string; password: string; data: Workspace };
-const globals = globalThis as typeof globalThis & { bookingPool?: Pool };
 class InputError extends Error {}
 function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw new InputError(message);
 }
-const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 const derive = promisify(scrypt);
 async function hash(password: string, salt: string = randomUUID()) {
   const key = (await derive(password, salt, 32)) as Buffer;
@@ -84,22 +76,7 @@ async function processAction(
     );
   }
   async function login(email: string) {
-    const sid = randomBytes(32).toString("hex");
-    await db.query("DELETE FROM sessions WHERE id=$1", [id]);
-    await db.query("INSERT INTO sessions VALUES($1,$2,$3)", [
-      digest(sid),
-      email,
-      now + 30 * 24 * hour,
-    ]);
-    const res = json((await byEmail(email)).data);
-    res.cookies.set("creator_session", sid, {
-      httpOnly: true,
-      secure: origin.startsWith("https:"),
-      sameSite: "lax",
-      path: "/",
-      maxAge: 30 * 86400,
-    });
-    return res;
+    return issueSession(db, id, email, json((await byEmail(email)).data));
   }
   if (action === "logout") {
     await db.query("DELETE FROM sessions WHERE id=$1", [id]);
@@ -181,7 +158,7 @@ async function processAction(
     if (action === "forgot") {
       await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [email]);
       const row = await byEmail(email);
-      if (row?.password) {
+      if (row) {
         const rid = randomUUID();
         await db.query("DELETE FROM resets WHERE email=$1", [email]);
         await db.query("INSERT INTO resets VALUES($1,$2,$3)", [
@@ -200,12 +177,7 @@ async function processAction(
         password,
         newWorkspace(),
       ]);
-      await queue(
-        email,
-        "Welcome to Creators.app",
-        "Your creator account is ready. Sign in to set up your profile and availability.\n\n" +
-          origin,
-      );
+      await welcome(db, email);
     } else {
       check(action === "login", "Invalid action.");
       const row = await byEmail(email, true);
@@ -213,13 +185,17 @@ async function processAction(
         z.string().max(128).parse(input.password),
         row?.password?.split(":")[0] || randomUUID(),
       );
+      check(row, "User does not exist. Check your email or create an account.");
       check(
-        row?.password &&
-          timingSafeEqual(
-            Buffer.from(digest(actual)),
-            Buffer.from(digest(row.password)),
-          ),
-        "Incorrect email or password. Try again or reset it.",
+        row.password,
+        "This account uses Google. Continue with Google or reset your password to set one.",
+      );
+      check(
+        timingSafeEqual(
+          Buffer.from(digest(actual)),
+          Buffer.from(digest(row.password)),
+        ),
+        "Incorrect password for this user. Try again or reset your password.",
       );
     }
     return login(email);
@@ -526,7 +502,7 @@ export async function POST(req: NextRequest) {
     const input = z
       .record(z.string(), z.unknown())
       .parse(JSON.parse(Buffer.concat(chunks).toString()));
-    const pool = (globals.bookingPool ??= createPool());
+    const pool = getPool();
     db = await pool.connect();
     const action = String(input.action);
     if (["register", "login", "forgot", "reset", "request"].includes(action)) {
@@ -580,7 +556,7 @@ export async function POST(req: NextRequest) {
       );
     if ((e as { code?: string }).code === "23505")
       return NextResponse.json(
-        { error: "This email or username is already in use." },
+        { error: "This email or username is already in use. Try signing in." },
         { status: 409 },
       );
     console.error(

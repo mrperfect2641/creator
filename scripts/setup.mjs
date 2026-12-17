@@ -14,6 +14,8 @@ const env = [
   'SMTP_USERNAME=""',
   'SMTP_PASSWORD=""',
   'EMAIL_FROM=""',
+  'GOOGLE_CLIENT_ID=""',
+  'GOOGLE_CLIENT_SECRET=""',
 ];
 writeFileSync(".env", env.join("\n") + "\n", { flag: "wx", mode: 0o600 });
 console.log("Created .env with new local credentials.");
