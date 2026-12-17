@@ -359,21 +359,15 @@ test("messages inbox saves notes and stars, keeps entries private and opens book
   await rows.filter({ hasText: "Priya" }).click();
   await button(page, "Star conversation").click();
   await button(page, "Unstar conversation").waitFor();
-  await button(page, "Quick thanks").click();
-  await button(page, "Private note").click();
-  await page.locator(".msg-compose textarea").fill("Check wellness plan");
-  await button(page, "Save note").click();
-  await expect(page.getByRole("log")).toContainText("Check wellness plan");
-  await button(page, "Reply").click();
-  await button(page, "Send demo").click();
-  await expect(page.getByRole("log")).toContainText("Hi Priya");
+  await button(page, "Thank you").click();
+  await expect(page.locator(".mail textarea")).toHaveValue(/Hi Priya/);
+  await button(page, "Send").click();
   const guest = await post({ action: "public", username: "aanya" });
   expect(guest.ok()).toBeTruthy();
-  expect(await guest.text()).not.toMatch(/Check wellness plan|Hi Priya/);
+  expect(await guest.text()).not.toMatch(/Hi Priya/);
   await page.reload();
   await button(page, "Starred").click();
   await expect(rows).toHaveCount(1);
-  await expect(page.getByRole("log")).toContainText("Check wellness plan");
   await page.locator(".msg-booking").click();
   await expect(page.getByRole("dialog")).toHaveClass(/drawer/);
   await page.keyboard.press("Escape");
@@ -383,7 +377,7 @@ test("messages inbox saves notes and stars, keeps entries private and opens book
     await page.getByLabel("Search messages").fill("ananya");
     await expect(rows).toHaveCount(1);
     await rows.click();
-    await expect(page.getByRole("log")).toContainText("weekly plan");
+    await expect(page.locator(".msg-thread")).toContainText("weekly plan");
     expect(
       await page
         .locator(".msg-thread")

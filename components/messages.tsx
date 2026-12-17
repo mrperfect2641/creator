@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, useMemo } from "react";
+import { useRef, useState, useMemo } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -6,14 +6,12 @@ import {
   ChevronRight,
   Search,
   Star,
-  LockKeyhole,
   Send,
-  Link2,
   MessageCircle,
   X,
   Clock3,
-  Mail,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useWorkspace, useApp, report, linkFor } from "@/lib/client";
 import {
   type Call,
@@ -24,7 +22,7 @@ import {
   deadline,
   remaining,
 } from "@/lib/model";
-import { Avatar, Button, Empty } from "./ui";
+import { Avatar, Button, Empty, Modal } from "./ui";
 import { useBookingDialogs } from "./bookings";
 import "./messages.css";
 
@@ -42,6 +40,99 @@ function timeline(c: Call) {
       at: c.declinedAt ?? c.created,
     });
   return items.concat(c.entries ?? []).sort((a, b) => a.at - b.at);
+}
+const emailAddress = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function letters(c: Call, zone: string, sign: string, link: string) {
+  const first = c.name.split(" ")[0] || c.name;
+  const when = stamp(c.start, zone, "EEE, MMM d") + " at " + time(c.start, zone);
+  return [
+    {
+      id: "thanks",
+      label: "Thank you",
+      subject: "Thanks for your booking request",
+      body:
+        "Hi " +
+        first +
+        ",\n\nThanks for reaching out. I have your " +
+        c.type.toLowerCase() +
+        " call request for " +
+        when +
+        " and I’ll confirm it shortly.\n\n" +
+        sign,
+    },
+    {
+      id: "confirmed",
+      label: "Call confirmed",
+      subject: "Your call is confirmed",
+      body:
+        "Hi " +
+        first +
+        ",\n\nYour " +
+        c.duration +
+        "-minute " +
+        c.type.toLowerCase() +
+        " call is confirmed for " +
+        when +
+        " (" +
+        zone +
+        ").\n\nSee you then,\n" +
+        sign,
+    },
+    {
+      id: "reminder",
+      label: "Reminder",
+      subject: "Reminder for your upcoming call",
+      body:
+        "Hi " +
+        first +
+        ",\n\nThis is a reminder about our " +
+        c.type.toLowerCase() +
+        " call on " +
+        when +
+        " (" +
+        zone +
+        ").\n\n" +
+        sign,
+    },
+    {
+      id: "reschedule",
+      label: "Reschedule",
+      subject: "Can we find another time?",
+      body:
+        "Hi " +
+        first +
+        ",\n\nI can’t make " +
+        when +
+        ". Please pick another time here:\n" +
+        link +
+        "\n\n" +
+        sign,
+    },
+    {
+      id: "follow",
+      label: "Follow up",
+      subject: "Thanks for the call",
+      body:
+        "Hi " +
+        first +
+        ",\n\nThank you for taking the time to talk. You can book again here:\n" +
+        link +
+        "\n\n" +
+        sign,
+    },
+    {
+      id: "link",
+      label: "Booking link",
+      subject: "Book a time with me",
+      body:
+        "Hi " +
+        first +
+        ",\n\nYou can book a time with me here:\n" +
+        link +
+        "\n\n" +
+        sign,
+    },
+  ];
 }
 function Status({ status }: { status: Call["status"] }) {
   return (
@@ -73,9 +164,21 @@ export function Messages() {
     [filter, setFilter] = useState("All"),
     [selected, setSelected] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({}),
-    [notes, setNotes] = useState<Record<string, boolean>>({});
-  const editor = useRef<HTMLTextAreaElement>(null),
-    log = useRef<HTMLDivElement>(null);
+    [subjects, setSubjects] = useState<Record<string, string>>({}),
+    [chosen, setChosen] = useState<Record<string, string>>({}),
+    [sentOpen, setSentOpen] = useState(false);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const sentByHandle = useMemo(() => {
+    const map = new Map<string, { subject?: string; text: string; at: number }[]>();
+    for (const call of calls) {
+      const sent = map.get(call.handle) ?? [];
+      for (const entry of call.entries ?? [])
+        if (entry.kind === "reply") sent.push(entry);
+      sent.sort((a, b) => b.at - a.at);
+      map.set(call.handle, sent);
+    }
+    return map;
+  }, [calls]);
   const threads = useMemo(
     () =>
       calls
@@ -98,29 +201,51 @@ export function Messages() {
     c = current?.c;
   const active = !!c && c.id === selected;
   const status = c && state(c, now);
-  const note = !!notes[c?.id],
-    key = c?.id + (note ? ":note" : ":reply"),
-    draft = drafts[key] ?? "";
+  const draft = (c && drafts[c.id]) ?? "";
+  const subject = (c && subjects[c.id]) ?? "";
   const update = (text: string) =>
-    setDrafts((prev) => ({ ...prev, [key]: text }));
-  useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [c?.id, current?.items.length, active]);
+    c && setDrafts((prev) => ({ ...prev, [c.id]: text }));
+  const sign = [profile?.first, profile?.last].filter(Boolean).join(" ");
+  const templates =
+    c &&
+    letters(
+      c,
+      zone,
+      sign || "Creators.app",
+      location.origin + linkFor(profile?.username || ""),
+    );
+  const template = templates?.find((item) => item.id === chosen[c.id]);
+  const canEmail = !!c && emailAddress.test(c.handle);
+  const sent = (c && sentByHandle.get(c.handle)) || [];
   async function submit() {
-    if (!draft.trim() || busy) return;
+    if (!c || !draft.trim() || busy) return;
     try {
-      await mutate("addEntry", {
+      await mutate("sendMail", {
         id: c.id,
-        kind: note ? "note" : "reply",
         text: draft,
+        subject:
+          subject.trim() ||
+          template?.subject ||
+          "Message from " + (sign || "Creators.app"),
       });
+      toast.success(
+        canEmail
+          ? "Email sent to " + c.handle
+          : "Saved here. This booking has no email address.",
+      );
       update("");
+      setSubjects((prev) => ({ ...prev, [c.id]: "" }));
+      setChosen((prev) => ({ ...prev, [c.id]: "" }));
     } catch (e) {
       report(e);
     }
   }
-  function insert(text: string) {
-    update((draft.trim() ? draft.trim() + " " : "") + text);
+  function applyTemplate(id: string) {
+    const letter = templates?.find((item) => item.id === id);
+    if (!c || !letter) return;
+    update(letter.body);
+    setSubjects((prev) => ({ ...prev, [c.id]: letter.subject }));
+    setChosen((prev) => ({ ...prev, [c.id]: id }));
     editor.current?.focus();
   }
   const date = (t: number) =>
@@ -196,7 +321,10 @@ export function Messages() {
                     className="msg-row"
                     key={item.id}
                     aria-current={item === c}
-                    onClick={() => setSelected(item.id)}
+                    onClick={() => {
+                      setSelected(item.id);
+                      setSentOpen(false);
+                    }}
                   >
                     <Avatar name={item.name} src={item.photo} size={40} />
                     <div className="min-w-0 grow">
@@ -282,6 +410,13 @@ export function Messages() {
                   </p>
                 </div>
                 <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSentOpen(true)}
+                >
+                  Emails sent
+                </Button>
+                <Button
                   variant="icon"
                   aria-pressed={!!c.starred}
                   aria-label={
@@ -323,133 +458,78 @@ export function Messages() {
                   <ChevronRight size={15} />
                 </span>
               </button>
-              <div
-                ref={log}
-                className="msg-log"
-                role="log"
-                aria-label="Booking conversation"
+              <form
+                className="mail"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  submit();
+                }}
               >
-                {current.items.map(({ text, kind, at }, i) => (
-                  <div key={c.id + i + kind} className={"msg-entry " + kind}>
-                    <small>
-                      {kind === "guest" ? (
-                        c.name
-                      ) : kind === "note" ? (
-                        <>
-                          <LockKeyhole size={12} />
-                          Private note
-                        </>
-                      ) : kind === "decline" ? (
-                        "You · Decline reply"
-                      ) : (
-                        "You · Demo reply"
-                      )}{" "}
-                      · {stamp(at, zone, "MMM d, h:mm a")}
-                    </small>
-                    <p>{text}</p>
-                  </div>
-                ))}
-              </div>
-              <div
-                className={"msg-compose" + (note ? " writing-note" : "")}
-                onFocus={() => setSelected(c.id)}
-              >
-                <div className="msg-options">
-                  <button
-                    aria-pressed={!note}
-                    onClick={() => setNotes({ ...notes, [c.id]: false })}
-                  >
-                    <MessageCircle size={14} />
-                    Reply
-                  </button>
-                  <button
-                    aria-pressed={note}
-                    onClick={() => setNotes({ ...notes, [c.id]: true })}
-                  >
-                    <LockKeyhole size={13} />
-                    Private note
-                  </button>
-                  {!note && (
-                    <>
-                      <button
-                        onClick={() =>
-                          insert(
-                            "Hi " +
-                              c.name.split(" ")[0] +
-                              ", thanks for reaching out!",
-                          )
-                        }
-                      >
-                        Quick thanks
-                      </button>
-                      <button
-                        onClick={() =>
-                          insert(location.origin + linkFor(profile!.username))
-                        }
-                      >
-                        <Link2 size={14} />
-                        Booking link
-                      </button>
-                    </>
-                  )}
+                <div className="mail-to">
+                  <span>To</span>
+                  <strong>{c.handle}</strong>
                 </div>
+                {templates && (
+                  <div className="mail-templates" aria-label="Email templates">
+                    {templates.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={template?.id === item.id}
+                        onClick={() => applyTemplate(item.id)}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <label className="mail-subject">
+                  <span>Subject</span>
+                  <input
+                    value={subject}
+                    maxLength={120}
+                    placeholder="Subject"
+                    aria-label="Email subject"
+                    disabled={busy}
+                    onChange={(e) =>
+                      setSubjects((prev) => ({
+                        ...prev,
+                        [c.id]: e.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                {c.message && <p className="mail-request">{c.message}</p>}
                 <textarea
                   ref={editor}
-                  rows={2}
                   maxLength={1000}
                   disabled={busy}
                   value={draft}
-                  aria-label={note ? "Private note" : "Reply text"}
-                  placeholder={
-                    note
-                      ? "Add a reminder for yourself…"
-                      : "Reply to " + c.name.split(" ")[0] + "…"
-                  }
+                  aria-label="Email message"
+                  placeholder={"Write an email to " + c.name.split(" ")[0] + "…"}
                   onChange={(e) => update(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                      e.preventDefault();
-                      submit();
-                    }
-                  }}
                 />
-                <div className="msg-send">
-                  <small>
-                    {note
-                      ? "Visible only in this workspace"
-                      : "Demo only · No external delivery"}
+                <div className="mail-send">
+                  <p>
+                    {canEmail ? (
+                      <>
+                        Send an email to <strong>{c.handle}</strong>
+                      </>
+                    ) : (
+                      "This booking has no email address"
+                    )}
                     {draft.length >= 900 && " · " + draft.length + "/1000"}
-                  </small>
-                  {!note && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.handle) && (
-                    <a
-                      title="Open email draft"
-                      aria-label="Open email draft"
-                      href={
-                        "mailto:" +
-                        encodeURIComponent(c.handle).replace("%40", "@") +
-                        "?body=" +
-                        encodeURIComponent(draft)
-                      }
-                    >
-                      <Mail size={18} />
-                    </a>
-                  )}
+                  </p>
                   <Button
+                    type="submit"
                     size="sm"
                     disabled={busy || !draft.trim() || draft.length > 1000}
-                    onClick={submit}
                   >
-                    {note ? (
-                      "Save note"
-                    ) : (
-                      <>
-                        <Send />
-                        Send demo
-                      </>
-                    )}
+                    <Send />
+                    Send
                   </Button>
                 </div>
-              </div>
+              </form>
             </div>
           ) : (
             <div className="msg-placeholder">
@@ -458,6 +538,41 @@ export function Messages() {
             </div>
           )}
         </section>
+      )}
+      {sentOpen && c && (
+        <Modal
+          title={
+            sent.length +
+            (sent.length === 1 ? " email sent" : " emails sent")
+          }
+          close={() => setSentOpen(false)}
+          className="sent-modal"
+        >
+          <p className="muted">
+            To {c.name} · {c.handle}
+          </p>
+          {sent.length ? (
+            <ul className="sent-mail">
+              {sent.map((item, i) => (
+                <li key={item.at + "-" + i}>
+                  <div>
+                    <strong>
+                      {item.subject ||
+                        item.text.split("\n").find((line) => line.trim()) ||
+                        "Email"}
+                    </strong>
+                    <small>{stamp(item.at, zone, "MMM d, yyyy · h:mm a")}</small>
+                  </div>
+                  <p>{item.text}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">
+              No emails sent to {c.name.split(" ")[0]} yet.
+            </p>
+          )}
+        </Modal>
       )}
       {dialogs}
     </>

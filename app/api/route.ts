@@ -428,6 +428,18 @@ async function processAction(
         })
         .parse(input);
       (c.entries ??= []).push({ ...entry, at: now });
+    } else if (action === "sendMail") {
+      const text = z.string().trim().min(1).max(1000).parse(input.text);
+      const subject = z
+        .string()
+        .trim()
+        .min(1)
+        .max(120)
+        .refine((value) => !/[\r\n]/.test(value), "Choose a subject.")
+        .parse(input.subject);
+      (c.entries ??= []).push({ kind: "reply", text, subject, at: now });
+      if (z.email().safeParse(c.handle).success)
+        await queue(c.handle, subject, text);
     } else if (action === "accept" || action === "decline") {
       check(s === "Pending", "This request is no longer pending.");
       if (action === "accept") {

@@ -111,7 +111,12 @@ export type Call = {
   price: number;
   message: string;
   starred?: boolean;
-  entries?: { kind: "note" | "reply"; text: string; at: number }[];
+  entries?: {
+    kind: "note" | "reply";
+    text: string;
+    at: number;
+    subject?: string;
+  }[];
   status:
     | "Pending"
     | "Confirmed"
