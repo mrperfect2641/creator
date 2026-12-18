@@ -2,12 +2,18 @@
 import { useEffect, useState } from "react";
 import { MotionConfig, motion, AnimatePresence } from "motion/react";
 import { Toaster, toast } from "sonner";
-import { useApp, type View, report, googleErrors } from "@/lib/client";
+import {
+  useApp,
+  type View,
+  report,
+  googleErrors,
+  accountCreatedKey,
+} from "@/lib/client";
 import { Shell } from "@/components/shell";
 import { Activity } from "@/components/activity";
 import { Bookings, Reminder } from "@/components/bookings";
 import { Settings } from "@/components/settings";
-import { Welcome, Profile } from "@/components/onboarding";
+import { Welcome, Profile, AccountCreated } from "@/components/onboarding";
 import { Customize } from "@/components/site-editor";
 import { Extras } from "@/components/extras";
 import { Brand, Button } from "@/components/ui";
@@ -20,7 +26,7 @@ function current() {
 export default function Page() {
   const [ready, setReady] = useState(false),
     [error, setError] = useState(false);
-  const { w, view, load } = useApp();
+  const { w, view, load, created } = useApp();
   useEffect(() => {
     let mounted = true;
     function back() {
@@ -38,10 +44,15 @@ export default function Page() {
           const params = new URLSearchParams(location.search);
           const result = params.get("google");
           if (result && params.get("view") === "bookings") {
-            if (result === "linked") toast.success("Google account connected.");
+            if (result === "created")
+              sessionStorage.setItem(accountCreatedKey, "1");
+            else if (result === "linked")
+              toast.success("Google account connected.");
             else toast.error(googleErrors[result] ?? googleErrors.failed);
             history.replaceState({}, "", "/?view=bookings");
           }
+          if (sessionStorage.getItem(accountCreatedKey) === "1")
+            useApp.setState({ created: true });
           setReady(true);
         }
       })
@@ -87,7 +98,7 @@ export default function Page() {
       {page === "welcome" ? (
         <>
           <Welcome />
-          {needsProfile && <Profile />}
+          {needsProfile && (created ? <AccountCreated /> : <Profile />)}
         </>
       ) : page === "profile" ? (
         <Profile />

@@ -660,16 +660,13 @@ function Details({ c, act, close }: { c: Call; act: Act; close: () => void }) {
   const { config, calls } = useWorkspace(),
     now = useApp((s) => s.now),
     s = state(c, now);
-  // The fan request review is the only flow specified as a side panel.
   const ledger = balance(c, now);
-  const fanRequest = s === "Pending" && !c.brand;
   const zone = config.zone;
   const opens = c.start - 10 * minute;
   const positive = s === "Confirmed" || s === "Completed";
   const CallIcon = c.type === "Video" ? Video : Phone;
   return (
     <Modal
-      drawer={fanRequest}
       className="call-modal"
       title="Call details"
       hide

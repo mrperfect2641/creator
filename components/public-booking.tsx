@@ -1,5 +1,5 @@
 "use client";
-import { useVisit, visitorId, trafficNotice } from "@/lib/traffic";
+import { useVisit, visitorId } from "@/lib/traffic";
 import { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useForm } from "react-hook-form";
@@ -235,9 +235,16 @@ export default function PublicBooking({ username }: { username: string }) {
                 Your {service.type.toLowerCase()} call is waiting for approval.
                 Demo payment only.
               </p>
-              <Button variant="outline" onClick={() => location.reload()}>
-                Request another time
-              </Button>
+              <div className="success-actions">
+                <Button variant="outline" onClick={() => location.reload()}>
+                  Request another time
+                </Button>
+                {w.hasSite && (
+                  <Button variant="outline" asChild>
+                    <a href={siteFor(p.username)}>View profile</a>
+                  </Button>
+                )}
+              </div>
             </div>
           ) : start ? (
             <>
@@ -375,9 +382,6 @@ export default function PublicBooking({ username }: { username: string }) {
           )}
         </section>
       </motion.main>
-      <small className="block text-center mx-auto mt-5 max-w-2xl px-5">
-        {trafficNotice}
-      </small>
     </div>
   );
 }

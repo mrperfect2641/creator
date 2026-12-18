@@ -25,6 +25,7 @@ import {
   report,
   openGoogle,
   googleErrors,
+  accountCreatedKey,
 } from "@/lib/client";
 import {
   emptyProfile,
@@ -288,13 +289,16 @@ function Auth({
           close();
           return;
         }
-        enter(
-          await mutate(step === "create" ? "register" : step, {
-            email,
-            password,
-            token,
-          }),
-        );
+        const workspace = await mutate(step === "create" ? "register" : step, {
+          email,
+          password,
+          token,
+        });
+        if (step === "create") {
+          sessionStorage.setItem(accountCreatedKey, "1");
+          useApp.setState({ created: true });
+        }
+        enter(workspace);
       }
     } catch (err) {
       setError((err as Error).message);
@@ -751,6 +755,34 @@ function PhotoEditor({
     </Modal>
   );
 }
+export function AccountCreated() {
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      sessionStorage.removeItem(accountCreatedKey);
+      useApp.setState({ created: false });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <Modal
+      locked
+      hide
+      title="Account created"
+      close={() => {}}
+      className="created"
+    >
+      <div className="created-body">
+        <div className="created-mark" aria-hidden>
+          <Check strokeWidth={2.6} />
+        </div>
+        <h1>Account created</h1>
+        <p>
+          Your creator account is ready. Next, set up the profile fans will see.
+        </p>
+      </div>
+    </Modal>
+  );
+}
 export function Profile() {
   const w = useWorkspace(),
     { go, mutate, busy } = useApp();
@@ -950,6 +982,7 @@ export function Profile() {
       <Modal
         locked
         hide
+        quiet
         title="Complete your profile"
         close={() => {}}
         className="profile-box"

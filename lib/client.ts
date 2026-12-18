@@ -48,9 +48,11 @@ export type View =
   | "automation"
   | "posts"
   | "learn";
+export const accountCreatedKey = "account-created";
 type Store = {
   w: Workspace | null;
   view: View;
+  created: boolean;
   now: number;
   guard: ((v: View) => void) | null;
   nav: (v: View) => void;
@@ -63,6 +65,7 @@ let revision = 0;
 export const useApp = create<Store>((set, get) => ({
   w: null,
   view: "bookings",
+  created: false,
   now: Date.now(),
   guard: null,
   busy: false,
@@ -84,7 +87,12 @@ export const useApp = create<Store>((set, get) => ({
     set({ busy: true });
     try {
       const w = await api(action, data);
-      set({ w: action === "logout" ? null : w, now: Date.now() });
+      if (action === "logout") sessionStorage.removeItem(accountCreatedKey);
+      set({
+        w: action === "logout" ? null : w,
+        created: action === "logout" ? false : get().created,
+        now: Date.now(),
+      });
       return w;
     } finally {
       revision++;

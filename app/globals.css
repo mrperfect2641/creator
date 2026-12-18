@@ -452,6 +452,19 @@ label {
   text-align: center;
   line-height: 17px;
 }
+.nav-count {
+  margin-left: auto;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: #17171f;
+  color: white;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 16px;
+  text-align: center;
+}
 .mobile-bar {
   display: none;
 }
@@ -1833,12 +1846,14 @@ blockquote {
   color: var(--sub);
 }
 .scrim:has(+ .auth),
-.scrim:has(+ .profile-box) {
+.scrim:has(+ .profile-box),
+.scrim:has(+ .created) {
   background: #ffffffb0;
   backdrop-filter: blur(5px);
 }
 .auth,
-.profile-box {
+.profile-box,
+.created {
   padding: 36px;
   box-shadow:
     0 12px 60px #16162017,
@@ -1847,6 +1862,45 @@ blockquote {
 }
 .auth {
   width: min(480px, calc(100vw - 28px));
+}
+.created {
+  width: min(420px, calc(100vw - 28px));
+  padding: 0;
+  border-color: #d7efdf;
+  overflow: hidden;
+}
+.created-body {
+  text-align: center;
+  padding: 38px 32px 30px;
+  background: radial-gradient(120% 90% at 50% -20%, #d9f5e4 0%, #f6fbf8 46%, #fff 78%);
+}
+.created-mark {
+  width: 74px;
+  height: 74px;
+  margin: 2px auto 16px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #1c7a46;
+  color: white;
+  box-shadow:
+    0 0 0 10px #e7f6ec,
+    0 12px 24px #1c7a4633;
+}
+.created-mark svg {
+  width: 34px;
+  height: 34px;
+}
+.created h1 {
+  font-size: 26px;
+  letter-spacing: -0.045em;
+  color: #145c32;
+}
+.created p {
+  color: #3e6b50;
+  margin: 8px auto 0;
+  max-width: 280px;
+  line-height: 1.45;
 }
 .auth-intro {
   text-align: center;
@@ -1957,6 +2011,10 @@ blockquote {
   color: #50505a;
   font-size: 12px;
   justify-items: center;
+}
+.upload:focus,
+.upload:focus-visible {
+  outline: none;
 }
 .upload > div {
   display: grid;
@@ -2124,6 +2182,13 @@ blockquote {
 .success span {
   padding: 18px;
   border-radius: 50%;
+}
+.success-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
 }
 @media (max-width: 1250px) {
   :root {

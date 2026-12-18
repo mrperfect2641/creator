@@ -22,6 +22,7 @@ test("create account, crop, configure hours, publish, request, approve and sign 
   await expect(page.getByRole("alert")).toContainText("8+");
   await page.getByLabel("Password", { exact: true }).fill(password);
   await button(page, "Create account").click();
+  await expect(page.getByRole("heading", { name: "Account created" })).toBeVisible();
   await page.getByLabel("First name").fill("Mira");
   await page.getByLabel("Last name").fill("Roy");
   await page.getByLabel("Username").fill("aanya");
@@ -282,7 +283,7 @@ test("decline, completed refund, history and late reminder", async ({
     await scenario("reset");
   }
 });
-test("centered call details and navigation, side panel for pending fans", async ({
+test("centered call details and navigation", async ({
   page,
 }, info) => {
   await page.goto("/");
@@ -338,7 +339,8 @@ test("centered call details and navigation, side panel for pending fans", async 
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await button(page, "View details").first().click();
-  await expect(dialog).toHaveClass(/drawer/);
+  await centered();
+  await expect(dialog).not.toHaveClass(/drawer/);
   await page.keyboard.press("Escape");
   await button(page, "Past calls").click();
   await page.locator("button.line").first().click();
@@ -379,7 +381,7 @@ test("messages inbox saves notes and stars, keeps entries private and opens book
   await button(page, "Starred").click();
   await expect(rows).toHaveCount(1);
   await page.locator(".msg-booking").click();
-  await expect(page.getByRole("dialog")).toHaveClass(/drawer/);
+  await expect(page.getByRole("dialog")).not.toHaveClass(/drawer/);
   await page.keyboard.press("Escape");
   await button(page, "All").click();
   for (const width of [390, 320]) {

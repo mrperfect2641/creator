@@ -31,6 +31,7 @@ import {
 import { Brand, Avatar, Pop, Item, Modal, Button } from "./ui";
 import { toast } from "sonner";
 import { siteFor } from "@/lib/site";
+import { pendingCount, unreadCount } from "@/lib/model";
 const groups = [
   [
     "Overview",
@@ -71,7 +72,9 @@ const scenarios = [
 export function Shell({ children }: { children: ReactNode }) {
   const w = useWorkspace(),
     p = w.profile!,
-    { nav, view, mutate, go, guard } = useApp();
+    { nav, view, mutate, go, guard, now } = useApp();
+  const waiting = pendingCount(w.calls, now),
+    unread = unreadCount(w.calls, now);
   const [menu, setMenu] = useState(false),
     [demo, setDemo] = useState(false),
     [logout, setLogout] = useState(false);
@@ -126,6 +129,12 @@ export function Shell({ children }: { children: ReactNode }) {
               >
                 <Icon />
                 {label}
+                {id === "bookings" && waiting > 0 && (
+                  <b className="nav-count">{waiting}</b>
+                )}
+                {id === "messages" && unread > 0 && (
+                  <b className="nav-count">{unread}</b>
+                )}
                 {id === "brands" && w.ai && <b className="badge">2</b>}
               </button>
             ))}

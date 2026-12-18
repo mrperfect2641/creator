@@ -402,6 +402,7 @@ async function processAction(
       duration: service.duration,
       created: now,
       status: managed ? "Confirmed" : "Pending",
+      read: managed ? undefined : false,
     });
     if (managed) return save();
     await recordRequest(db, req, input, row.email, now);
@@ -573,7 +574,10 @@ async function processAction(
       (c.entries ??= []).push({ kind: "reply", text, subject, at: now });
       if (z.email().safeParse(c.handle).success)
         await queue(c.handle, subject, text);
+    } else if (action === "read") {
+      c.read = true;
     } else if (action === "accept" || action === "decline") {
+      if (c.read !== true) c.read = false;
       check(s === "Pending", "This request is no longer pending.");
       if (action === "accept") {
         check(

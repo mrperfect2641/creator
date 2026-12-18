@@ -154,9 +154,6 @@ export async function finishGoogle(req: NextRequest) {
           await db.query("ROLLBACK");
           return fail("mismatch");
         }
-      } else if (existing && !linked.length) {
-        await db.query("ROLLBACK");
-        return fail("link");
       } else if (!existing) {
         if (mode !== "signup") {
           await db.query("ROLLBACK");
@@ -183,7 +180,13 @@ export async function finishGoogle(req: NextRequest) {
         db,
         sid,
         email,
-        finish(link ? "view=bookings&google=linked" : "view=bookings"),
+        finish(
+          link
+            ? "view=bookings&google=linked"
+            : existing
+              ? "view=bookings"
+              : "view=bookings&google=created",
+        ),
       );
       await db.query("COMMIT");
       return response;

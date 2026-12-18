@@ -139,6 +139,7 @@ export function Modal({
   className = "",
   locked = false,
   scrollHint = false,
+  quiet = false,
 }: {
   title: string;
   children: ReactNode;
@@ -148,6 +149,7 @@ export function Modal({
   className?: string;
   locked?: boolean;
   scrollHint?: boolean;
+  quiet?: boolean;
 }) {
   useEffect(() => {
     if (!scrollHint || matchMedia("(prefers-reduced-motion: reduce)").matches)
@@ -222,6 +224,9 @@ export function Modal({
         <Dialog.Content
           aria-describedby={undefined}
           className={clsx("modal", drawer && "drawer", className)}
+          onOpenAutoFocus={(event) => {
+            if (quiet) event.preventDefault();
+          }}
         >
           <Dialog.Title className={hide ? "sr-only" : "modal-title"}>
             {title}

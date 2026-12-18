@@ -113,6 +113,7 @@ export type Call = {
   price: number;
   message: string;
   starred?: boolean;
+  read?: boolean;
   entries?: {
     kind: "note" | "reply";
     text: string;
@@ -211,6 +212,14 @@ export function state(c: Call, now: number): Call["status"] {
   if (c.status === "Confirmed" && now >= end(c))
     return c.joined ? "Completed" : "Missed";
   return c.status;
+}
+export function pendingCount(calls: Call[], now: number) {
+  return calls.filter((c) => state(c, now) === "Pending").length;
+}
+export function unreadCount(calls: Call[], now: number) {
+  return calls.filter(
+    (c) => c.read === false || (c.read == null && state(c, now) === "Pending"),
+  ).length;
 }
 export function problem(slots: Interval[]) {
   const sorted = [...slots].sort((a, b) => a[0] - b[0]);

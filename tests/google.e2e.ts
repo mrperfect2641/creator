@@ -101,9 +101,9 @@ test("Google sign-up and repeat sign-in with simulated provider and local Postgr
       "INSERT INTO creators(email,password,data) VALUES ($1,'test-password-hash','{}')",
       [email],
     );
-    expect((await flow("signup")).headers.get("location")).toContain(
-      "google=link",
-    );
+    const joined = await flow("signup");
+    expect(joined.cookies.has("creator_session")).toBe(true);
+    expect(joined.headers.get("location") ?? "").not.toContain("google=link");
     expect((await flow("link")).headers.get("location")).toContain(
       "google=mismatch",
     );

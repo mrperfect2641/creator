@@ -1,7 +1,5 @@
 import { useEffect } from "react";
 
-export const trafficNotice =
-  "This creator sees page and booking activity. A browser ID estimates repeat visits. IP addresses, when available, are visible for up to 30 days.";
 const memory = new Map<string, string>();
 export function visitorId(username: string) {
   const key = "traffic:" + username;

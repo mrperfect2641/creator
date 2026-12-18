@@ -467,7 +467,14 @@ export function Messages() {
                   <Star className={c.starred ? "msg-star" : ""} />
                 </Button>
               </div>
-              <button className="msg-booking" onClick={() => act("detail", c)}>
+              <button
+                className="msg-booking"
+                onClick={() => {
+                  const open = () => act("detail", c);
+                  if (c.read === true) return open();
+                  mutate("read", { id: c.id }).then(open).catch(report);
+                }}
+              >
                 <CalendarDays size={21} />
                 <div className="grow">
                   <div className="flex flex-wrap gap-2 items-center">
