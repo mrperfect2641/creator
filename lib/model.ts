@@ -218,7 +218,9 @@ export function pendingCount(calls: Call[], now: number) {
 }
 export function unreadCount(calls: Call[], now: number) {
   return calls.filter(
-    (c) => c.read === false || (c.read == null && state(c, now) === "Pending"),
+    (c) =>
+      !!c.message?.trim() &&
+      (c.read === false || (c.read == null && state(c, now) === "Pending")),
   ).length;
 }
 export function problem(slots: Interval[]) {
