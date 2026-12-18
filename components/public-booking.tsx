@@ -70,14 +70,6 @@ function PublicBar() {
         <img src="/icon.svg" alt="" width={30} height={30} />
         <span>Creators.app</span>
       </a>
-      <a
-        className="made-by"
-        href="https://anuragyadav2641.netlify.app/"
-        target="_blank"
-        rel="noreferrer"
-      >
-        Developed by: Anurag Yadav
-      </a>
     </header>
   );
 }

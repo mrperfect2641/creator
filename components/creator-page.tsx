@@ -337,15 +337,6 @@ export function CreatorPage({
           </div>
         </div>
       </div>
-      <footer className="site-credit">
-        <a
-          href="https://anuragyadav2641.netlify.app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Designed &amp; Developed by <strong>Anurag Yadav</strong>
-        </a>
-      </footer>
       {photo !== undefined && gallery[photo] && (
         <Modal
           title={"Image " + (photo + 1) + " of " + gallery.length}

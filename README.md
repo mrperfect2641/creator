@@ -173,7 +173,7 @@ Run `npm start` and `npm run mail:worker` as separate services under a process m
 
 Run `npm run production:check` on the server to verify connectivity and inspect the queue. The report shows messages ready to send (`due`), unattempted messages overdue by more than a minute (`stalled`), and messages that reached the retry limit (`exhausted`). If messages stall, check the worker process and confirm both services use the same database. For delivery errors, check the app and worker logs for the SMTP error code. Review exhausted jobs before replaying them. If the queue clears but mail is missing, check the sender’s delivery logs and the recipient’s spam folder.
 
-Registration does not verify that the person owns the email. Payments, refunds, video calls, outbound chat, and AI features stay in demo mode until those providers are connected.
+Registration does not verify that the person owns the email. Payments, refunds, video calls, outbound chat and brand call automation stay in demo mode until those providers are connected.
 
 ## Using the app
 

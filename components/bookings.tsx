@@ -184,7 +184,7 @@ function Setup() {
           </div>
           <div>
             <h3>
-              2. Let AI take brand calls <small>Optional</small>
+              2. Preview brand enquiries <small>Optional</small>
             </h3>
             <p className="muted my-3">
               Collect a budget and timeline before a collaboration.
@@ -1128,7 +1128,7 @@ export function Bookings() {
                 <button className="ai-card" onClick={() => nav("brands")}>
                   <Sparkles size={19} />
                   <span>
-                    Your AI agent spoke with 2 brands{" "}
+                    2 sample brand enquiries{" "}
                     <small>Zomato and Lenskart · View all</small>
                   </span>
                   <ChevronRight size={16} />

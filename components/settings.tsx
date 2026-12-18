@@ -118,7 +118,6 @@ function TimeSelect({
   );
 }
 function Week({ cfg, update }: { cfg: Config; update: Update }) {
-  const ai = useApp((s) => s.w?.ai);
   const [copy, setCopy] = useState(-1),
     [dest, setDest] = useState<number[]>([]),
     [edit, setEdit] = useState(""),
@@ -149,8 +148,7 @@ function Week({ cfg, update }: { cfg: Config; update: Update }) {
       <h2>Weekly hours</h2>
       <p>
         Set when you’re free. Fans and brands book from these hours — you
-        approve every request.{" "}
-        {ai && "Brand calls follow your AI agent’s hours while it’s on."}
+        approve every request.
       </p>
       {cfg.week.map((slots, i) => (
         <div className="day" key={i}>
@@ -429,10 +427,7 @@ function Rules({ cfg, update }: { cfg: Config; update: Update }) {
     <div className="rail">
       <section className="panel">
         <h3>Unavailable days</h3>
-        <p>
-          No one can book you on these days. Your AI agent can still take brand
-          calls if it’s on.
-        </p>
+        <p>No one can book you on these days.</p>
         {cfg.blocked.map((b, i) => (
           <div key={b.from} className="block-row">
             <div>

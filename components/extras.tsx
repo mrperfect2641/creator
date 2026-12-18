@@ -4,7 +4,7 @@ import { Analytics } from "./analytics";
 import { Messages } from "./messages";
 import { useApp, useWorkspace, report } from "@/lib/client";
 import { Button, Avatar, Empty } from "./ui";
-import { ArrowUpRight, Bot, CalendarDays } from "lucide-react";
+import { ArrowUpRight, Briefcase, CalendarDays } from "lucide-react";
 
 import { toast } from "sonner";
 export function Extras() {
@@ -35,8 +35,7 @@ export function Extras() {
         <section className="panel">
           <h2>Brand calls</h2>
           <p className="muted my-3">
-            Let your AI agent collect budgets and timelines for brand
-            collaborations. Demo only.
+            Preview sample budgets and timelines for brand collaborations.
           </p>
           <Button
             variant="outline"
@@ -46,8 +45,8 @@ export function Extras() {
                 .catch(report)
             }
           >
-            <Bot />
-            {w.ai ? "Turn off" : "Enable"} AI agent
+            <Briefcase />
+            {w.ai ? "Turn off" : "Enable"} brand call demo
           </Button>
           {w.ai &&
             w.demo &&

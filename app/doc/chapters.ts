@@ -284,7 +284,7 @@ export const chapters: Chapter[] = [
           "brand",
           "Schedule call adds the agreed time directly to your calendar.",
         ],
-        note: "The AI agent under Brands & Work is a demo preference. Handle discussions about budgets and timelines directly with the brand.",
+        note: "The brand call demo under Brands & Work shows sample enquiries. Discuss budgets and timelines directly with the brand.",
       },
     ],
   },

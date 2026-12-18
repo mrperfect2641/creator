@@ -1,6 +1,6 @@
 .ops {
   background: #f6f7fb;
-  min-height: 100dvh;
+  min-height: var(--page-height);
   font-variant-numeric: tabular-nums;
 }
 .ops section {

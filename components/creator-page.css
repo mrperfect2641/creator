@@ -1,6 +1,6 @@
 .creator-site {
   container-type: inline-size;
-  min-height: 100dvh;
+  min-height: var(--page-height);
   background: white;
   overflow-wrap: anywhere;
   color: var(--ink);
@@ -34,25 +34,6 @@
 .stage-tools {
   justify-content: space-between;
   gap: 14px;
-}
-.site-credit {
-  padding: 0 16px 18px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--sub);
-}
-.site-credit a {
-  display: inline-block;
-  padding: 8px 0;
-}
-.site-credit strong {
-  color: var(--ink);
-}
-.site-credit a:hover strong,
-.site-credit a:focus-visible strong {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .site-columns {
   display: grid;
@@ -360,7 +341,7 @@
   overflow-wrap: anywhere;
 }
 .studio {
-  min-height: 100dvh;
+  min-height: var(--page-height);
   background: #f4f5f8;
   --rail-width: 346px;
 }
@@ -388,7 +369,7 @@
 }
 .studio-controls {
   background: white;
-  min-height: calc(100dvh - 76px);
+  min-height: calc(var(--page-height) - 76px);
   border-right: 1px solid var(--border);
   padding: 22px;
 }

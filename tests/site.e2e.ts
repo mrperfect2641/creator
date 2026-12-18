@@ -1,4 +1,59 @@
 import { test, expect } from "@playwright/test";
+
+test("portfolio credit stays centered on loading, dashboard and public pages", async ({
+  page,
+}) => {
+  const credit = page.locator("footer.site-credit a");
+  const check = async (left = 0) => {
+    await expect(credit).toHaveText("Designed & Developed by: Anurag Yadav");
+    await expect(credit).toHaveAttribute(
+      "href",
+      "https://anuragyadav2641.netlify.app",
+    );
+    await expect(credit).toHaveAttribute("target", "_blank");
+    const offset = await credit.evaluate((link, inset) => {
+      const box = link.getBoundingClientRect();
+      return Math.abs(
+        box.left + box.right - document.documentElement.clientWidth - inset,
+      );
+    }, left);
+    expect(offset).toBeLessThan(2);
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api", async (route) => {
+    await ready;
+    await route.continue();
+  });
+  await page.goto("/?view=home", { waitUntil: "domcontentloaded" });
+  try {
+    await expect(page.locator(".loading")).toBeVisible();
+    await check();
+  } finally {
+    release();
+  }
+  await page.locator(".sidebar").waitFor();
+  await check(
+    await page
+      .locator(".sidebar")
+      .evaluate((el) => el.getBoundingClientRect().width),
+  );
+  await page.setViewportSize({ width: 375, height: 812 });
+  await check();
+  for (const [path, selector] of [
+    ["/book/aanya", ".public-box"],
+    ["/doc", ".gd"],
+    ["/u/aanya", ".creator-site"],
+    ["/?view=welcome", ".landing"],
+  ]) {
+    await page.goto(path);
+    await page.locator(selector).first().waitFor();
+    await check();
+  }
+});
 test("creator landing page, new-tab drafts, booking deep links and privacy", async ({
   page,
   browser,
@@ -20,7 +75,7 @@ test("creator landing page, new-tab drafts, booking deep links and privacy", asy
     await expect(visitor.locator(".site-top")).toHaveCount(0);
     await expect(visitor.getByText(/This creator sees page/)).toHaveCount(0);
     const credit = visitor.getByRole("link", {
-      name: "Designed & Developed by Anurag Yadav",
+      name: "Designed & Developed by: Anurag Yadav",
       exact: true,
     });
     await expect(credit).toHaveAttribute(

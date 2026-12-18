@@ -12,7 +12,18 @@ export const metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
-      <body>{children}</body>
+      <body>
+        {children}
+        <footer className="site-credit">
+          <a
+            href="https://anuragyadav2641.netlify.app"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Designed &amp; Developed by: <strong>Anurag Yadav</strong>
+          </a>
+        </footer>
+      </body>
     </html>
   );
 }

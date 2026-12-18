@@ -19,6 +19,11 @@ html {
   scroll-behavior: smooth;
 }
 body {
+  --credit-height: 52px;
+  --page-height: calc(100dvh - var(--credit-height));
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
   font-family: "Inter Variable", Arial, sans-serif;
   color: var(--ink);
   font-size: 14px;
@@ -281,19 +286,11 @@ label {
   gap: 8px;
 }
 .loading {
-  min-height: 100dvh;
+  min-height: var(--page-height);
   gap: 25px;
 }
 .loading .public-bar {
   display: contents;
-}
-.loading .made-by {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 28px;
-  margin: 0;
-  text-align: center;
 }
 .loader {
   width: 80px;
@@ -1976,19 +1973,37 @@ blockquote {
   color: inherit;
   text-decoration: none;
 }
-.made-by {
-  margin-left: auto;
-  color: #5f5f6a;
-  font-size: 13px;
-  font-weight: 520;
-  text-decoration: none;
+.site-credit {
+  margin-top: auto;
+  min-height: var(--credit-height);
+  padding: 4px 12px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--sub);
+  font-size: 12px;
 }
-.made-by:hover {
+.site-credit a {
+  padding: 12px 0;
+  line-height: 20px;
+}
+.site-credit strong {
   color: var(--ink);
+}
+.site-credit a:is(:hover, :focus-visible) {
+  color: var(--purple);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.shell ~ .site-credit {
+  margin-left: var(--side);
+}
+:is(.public-page, .onboard, .studio, .ops) ~ .site-credit {
+  background: #f7f7f9;
 }
 .onboard,
 .public-page {
-  min-height: 100dvh;
+  min-height: var(--page-height);
   background: #f7f7f9;
   padding: 25px;
   display: grid;
