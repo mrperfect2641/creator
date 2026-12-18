@@ -1,4 +1,5 @@
 import { entrySchema, balance } from "@/lib/wallet";
+import { beginCheckout, checkoutMode } from "@/lib/razorpay";
 import {
   readTraffic,
   recordVisit,
@@ -278,7 +279,10 @@ async function processAction(
     });
   }
   const row = guest
-    ? await byName(String(input.username), action !== "public")
+    ? await byName(
+        String(input.username),
+        action === "enquiry" || (testing && action === "request"),
+      )
     : session && (await byEmail(session.email, action !== "load"));
   if (!row && !guest && action === "load") return json(null);
   check(
@@ -334,6 +338,7 @@ async function processAction(
       return json({
         profile: w.profile,
         hasSite: w.site?.published ?? true,
+        checkout: testing && w.demo ? "demo" : checkoutMode(),
         config: {
           zone,
           week,
@@ -414,17 +419,23 @@ async function processAction(
       read: managed ? undefined : false,
     });
     if (managed) return save();
-    await recordRequest(db, req, input, row.email, now);
-    if (!w.demo && z.email().safeParse(row.email).success)
-      await queue(
-        row.email,
-        "New booking request",
-        "A new " +
-          service.type.toLowerCase() +
-          " call request is ready to review.\n\n" +
-          emailOrigin() +
-          "/?view=bookings",
+    if (!(testing && w.demo)) {
+      check(
+        checkoutMode() !== "disabled",
+        "Online payments are unavailable. Please contact the creator.",
       );
+      return json(
+        await beginCheckout(
+          db,
+          req,
+          row.email,
+          w.profile.username,
+          w.calls[0],
+          input.visitor,
+        ),
+      );
+    }
+    await recordRequest(db, req, input, row.email, now);
     await save();
     return json({ ok: true });
   }
@@ -534,7 +545,7 @@ async function processAction(
       if (action === "voidReceipt") {
         const last = summary.entries.at(-1);
         check(
-          last && last.id === input.entryId,
+          last && last.method !== "Razorpay" && last.id === input.entryId,
           "Only the latest active entry can be voided.",
         );
         last.voided = now;

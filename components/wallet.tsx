@@ -50,7 +50,7 @@ function exportLedger(rows: WalletRow[], zone: string) {
       "Received INR",
       "Refunded INR",
       "Net INR",
-      "Payment history (manual)",
+      "Payment history",
     ],
     ...rows.map(({ call: c, status, payment, paid, refunded, net }) => [
       c.id,
@@ -73,7 +73,7 @@ function exportLedger(rows: WalletRow[], zone: string) {
             e.date,
             e.kind,
             e.amount,
-            e.method,
+            e.testPayment ? "Razorpay (test)" : e.method,
             e.payer,
             e.reference,
             e.voided ? "Void" : "",
@@ -164,7 +164,7 @@ export function WalletPage() {
       <header className="page-head">
         <div>
           <h1>Wallet & Earnings</h1>
-          <p>Track external payments, refunds and call value in INR.</p>
+          <p>Track Razorpay payments, manual entries and refunds in INR.</p>
         </div>
         <div className="wal-actions">
           <select
@@ -484,9 +484,9 @@ export function WalletPage() {
         )}
       </section>
       <p className="wal-note">
-        Checkout is simulated. Record external payments manually. Uncollected
-        shows the remaining value of completed calls. No money moves through
-        this wallet.
+        Razorpay payments appear automatically. For refunds, return funds
+        through the original payment provider, then record the refund here. This
+        wallet tracks payments and does not issue payouts.
       </p>
       {current && (
         <PaymentDetails
@@ -630,7 +630,9 @@ function PaymentDetails({
                 <select
                   name="method"
                   required
-                  defaultValue={last?.method || ""}
+                  defaultValue={
+                    last?.method === "Razorpay" ? "Other" : last?.method || ""
+                  }
                 >
                   <option value="" disabled>
                     Choose method
@@ -693,6 +695,7 @@ function PaymentDetails({
                 <div>
                   <b>
                     {e.kind} · {e.method}
+                    {e.testPayment ? " (test)" : ""}
                     {e.voided ? " · Voided" : ""}
                   </b>
                   <small>
@@ -708,7 +711,7 @@ function PaymentDetails({
                 </b>
               </div>
             ))}
-          {last && (
+          {last && last.method !== "Razorpay" && (
             <button className="wal-void" onClick={() => begin("Void")}>
               Void last entry
             </button>

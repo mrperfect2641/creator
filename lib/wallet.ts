@@ -16,7 +16,9 @@ export const entrySchema = z.object({
   reference: z.string().trim().max(80),
   date: z.iso.date(),
 });
-export type Receipt = z.infer<typeof entrySchema> & {
+export type Receipt = Omit<z.infer<typeof entrySchema>, "method"> & {
+  method: (typeof methods)[number] | "Razorpay";
+  testPayment?: boolean;
   id: string;
   created: number;
   voided?: number;

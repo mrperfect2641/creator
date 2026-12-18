@@ -28,6 +28,9 @@ async function sweep() {
   await pool.query("DELETE FROM guide_guest_activity WHERE occurred<$1", [
     Date.now() - 180 * 86400000,
   ]);
+  await pool.query(
+    "DELETE FROM razorpay_orders WHERE payment IS NULL AND created < now() - interval '7 days'",
+  );
 }
 let stop = false;
 for (const signal of ["SIGINT", "SIGTERM"])

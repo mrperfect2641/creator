@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { pay } from "./razorpay-fixture";
 function button(page: Page, name: string) {
   return page.getByRole("button", { name, exact: true });
 }
@@ -22,7 +23,7 @@ test("create account, crop, configure hours, publish, request, approve and sign 
   await expect(page.getByRole("alert")).toContainText("8+");
   await page.getByLabel("Password", { exact: true }).fill(password);
   await button(page, "Create account").click();
-  await expect(page.getByRole("heading", { name: "Account created" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Account created",level:1 })).toBeVisible();
   await page.getByLabel("First name").fill("Mira");
   await page.getByLabel("Last name").fill("Roy");
   await page.getByLabel("Username").fill("aanya");
@@ -59,8 +60,10 @@ test("create account, crop, configure hours, publish, request, approve and sign 
   await fan.getByLabel("Full name").fill("Guest Roy");
   await fan.getByLabel("Email").fill("test@example.org");
   await fan.getByLabel("Message").fill("Looking forward to it!");
-  await button(fan, "Request call").click();
-  await expect(fan.getByText("Request sent")).toBeVisible();
+  const reference=await pay(fan,1800);
+  const workspace=await (await page.request.post("/api",{data:{action:"load"}})).json();
+  expect(workspace.calls).toHaveLength(1);
+  expect(workspace.calls[0].receipts).toMatchObject([{method:"Razorpay",amount:1800,reference}]);
   await fan.close();
   await page.reload();
   await page.locator("article").getByText("Guest Roy").waitFor();

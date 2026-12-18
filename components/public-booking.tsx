@@ -17,6 +17,12 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import { api } from "@/lib/client";
+import {
+  openCheckout,
+  verifyCheckout,
+  type Order,
+  type Proof,
+} from "@/lib/checkout";
 import { siteFor } from "@/lib/site";
 import {
   at,
@@ -92,7 +98,14 @@ const schema = z.object({
 });
 export default function PublicBooking({ username }: { username: string }) {
   const [brand, setBrand] = useState(false);
-  const [w, setW] = useState<Workspace & { hasSite?: boolean }>(),
+  const [proof, setProof] = useState<Proof>();
+  const [refund, setRefund] = useState(false);
+  const [w, setW] = useState<
+      Workspace & {
+        hasSite?: boolean;
+        checkout: "test" | "live" | "disabled" | "demo";
+      }
+    >(),
     [error, setError] = useState(""),
     [index, setIndex] = useState(0),
     [day, setDay] = useState<Date>(),
@@ -111,7 +124,7 @@ export default function PublicBooking({ username }: { username: string }) {
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema) });
   useEffect(() => {
-    api("public", { username })
+    api<NonNullable<typeof w>>("public", { username })
       .then((data) => {
         setW(data);
         const requested = new URLSearchParams(location.search).get("service");
@@ -195,7 +208,7 @@ export default function PublicBooking({ username }: { username: string }) {
             (s, i) =>
               s.enabled && (
                 <button
-                  disabled={done}
+                  disabled={done || isSubmitting || !!proof}
                   key={s.type}
                   className="service-choice"
                   aria-pressed={i === index}
@@ -222,7 +235,17 @@ export default function PublicBooking({ username }: { username: string }) {
           </small>
         </section>
         <section>
-          {done ? (
+          {refund ? (
+            <div className="success" role="status">
+              <h2>Payment received · Refund due</h2>
+              <p>
+                The time or service changed during checkout. Your call was not
+                booked. The creator has been notified to arrange a refund of{" "}
+                {money(service.price)}.
+              </p>
+              <p>Razorpay reference · {proof?.razorpay_payment_id}</p>
+            </div>
+          ) : done ? (
             <div className="success">
               <span style={accent}>
                 <Check />
@@ -232,8 +255,16 @@ export default function PublicBooking({ username }: { username: string }) {
                 {stamp(start, zone, "EEEE, MMM d · h:mm a")} · {zone}
               </p>
               <p>
-                Your {service.type.toLowerCase()} call is waiting for approval.
-                Demo payment only.
+                Your {service.type.toLowerCase()} call is waiting for approval.{" "}
+                {proof ? (
+                  <>
+                    {money(service.price)} paid via Razorpay
+                    {w.checkout === "test" ? " (test)" : ""}.<br />
+                    Reference · {proof.razorpay_payment_id}
+                  </>
+                ) : (
+                  "Demo payment only."
+                )}
               </p>
               <div className="success-actions">
                 <Button variant="outline" onClick={() => location.reload()}>
@@ -250,6 +281,7 @@ export default function PublicBooking({ username }: { username: string }) {
             <>
               <Button
                 variant="text"
+                disabled={isSubmitting || !!proof}
                 onClick={() => {
                   setStart(0);
                   setError("");
@@ -265,69 +297,115 @@ export default function PublicBooking({ username }: { username: string }) {
                 className="stack"
                 onSubmit={handleSubmit(async (data) => {
                   try {
-                    await api("request", {
-                      visitor: visitorId(username),
-                      username,
-                      brand,
-                      ...data,
-                      start,
-                      service: index,
-                      price: service.price,
-                      duration: service.duration,
-                      type: service.type,
-                    });
+                    setError("");
+                    let payment = proof;
+                    if (!payment) {
+                      const order = await api<Order>("request", {
+                        visitor: visitorId(username),
+                        username,
+                        brand,
+                        ...data,
+                        start,
+                        service: index,
+                        price: service.price,
+                        duration: service.duration,
+                        type: service.type,
+                      });
+                      if (w.checkout !== "demo") {
+                        payment = await openCheckout(
+                          order,
+                          service.type +
+                            " call · " +
+                            service.duration +
+                            " min with @" +
+                            username,
+                          p.color,
+                          data.name,
+                          data.handle,
+                        );
+                        setProof(payment);
+                      }
+                    }
+                    if (payment)
+                      setRefund(
+                        (await verifyCheckout(payment)) === "refund_due",
+                      );
                     setDone(true);
                   } catch (e) {
                     setError((e as Error).message);
                   }
                 })}
               >
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={brand}
-                    onChange={(e) => setBrand(e.target.checked)}
-                  />
-                  I’m booking for a brand
-                </label>
-                <label className="field">
-                  {brand ? "Brand name" : "Full name"}
-                  <input
-                    autoComplete={brand ? "organization" : "name"}
-                    {...register("name")}
-                  />
-                  <FieldError>{errors.name?.message}</FieldError>
-                </label>
-                {brand && (
-                  <label className="field">
-                    Contact name (optional)
+                <fieldset
+                  className="stack min-w-0"
+                  disabled={isSubmitting || !!proof}
+                >
+                  <label className="check">
                     <input
-                      autoComplete="name"
-                      maxLength={70}
-                      {...register("contact")}
+                      type="checkbox"
+                      checked={brand}
+                      onChange={(e) => setBrand(e.target.checked)}
+                    />
+                    I’m booking for a brand
+                  </label>
+                  <label className="field">
+                    {brand ? "Brand name" : "Full name"}
+                    <input
+                      autoComplete={brand ? "organization" : "name"}
+                      {...register("name")}
+                    />
+                    <FieldError>{errors.name?.message}</FieldError>
+                  </label>
+                  {brand && (
+                    <label className="field">
+                      Contact name (optional)
+                      <input
+                        autoComplete="name"
+                        maxLength={70}
+                        {...register("contact")}
+                      />
+                    </label>
+                  )}
+                  <label className="field">
+                    Email
+                    <input
+                      type="email"
+                      autoComplete="email"
+                      {...register("handle")}
+                    />
+                    <FieldError>{errors.handle?.message}</FieldError>
+                  </label>
+                  <label className="field">
+                    Message (optional)
+                    <textarea
+                      rows={3}
+                      maxLength={300}
+                      {...register("message")}
                     />
                   </label>
-                )}
-                <label className="field">
-                  Email
-                  <input
-                    type="email"
-                    autoComplete="email"
-                    {...register("handle")}
-                  />
-                  <FieldError>{errors.handle?.message}</FieldError>
-                </label>
-                <label className="field">
-                  Message (optional)
-                  <textarea rows={3} maxLength={300} {...register("message")} />
-                </label>
+                </fieldset>
                 <p className="info">
-                  Demo payment of {money(service.price)}. You won’t be charged.
+                  {w.checkout === "disabled"
+                    ? "Online payments are unavailable. Please contact the creator."
+                    : w.checkout === "demo"
+                      ? "Demo payment only."
+                      : w.checkout === "test"
+                        ? "Razorpay test mode. No real money will be charged."
+                        : "Pay securely with Razorpay. The creator must approve your request after payment."}{" "}
                   The creator can see your name, email and message.
                 </p>
                 <FieldError>{error}</FieldError>
-                <Button type="submit" style={accent} busy={isSubmitting}>
-                  Request call
+                <Button
+                  type="submit"
+                  style={accent}
+                  busy={isSubmitting}
+                  disabled={w.checkout === "disabled" || isSubmitting}
+                >
+                  {proof
+                    ? "Check payment status"
+                    : w.checkout === "demo"
+                      ? "Request call"
+                      : "Pay " + money(service.price) + " & request call"}
                   <ArrowRight />
                 </Button>
               </form>

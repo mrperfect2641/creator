@@ -21,6 +21,9 @@ export default defineConfig({
     env: {
       BOOKING_TEST: "1",
       ANALYTICS_IP_HEADER: "x-real-ip",
+      RAZORPAY_KEY_ID: "rzp_test_local",
+      RAZORPAY_KEY_SECRET: "local-secret",
+      RAZORPAY_WEBHOOK_SECRET: "local-webhook",
       NODE_ENV: "development",
       SITE_URL: "https://creators.example.org",
       MASTER_ADMIN_USERNAME: "operator",

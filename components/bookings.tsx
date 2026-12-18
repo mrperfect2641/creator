@@ -666,12 +666,7 @@ function Details({ c, act, close }: { c: Call; act: Act; close: () => void }) {
   const positive = s === "Confirmed" || s === "Completed";
   const CallIcon = c.type === "Video" ? Video : Phone;
   return (
-    <Modal
-      className="call-modal"
-      title="Call details"
-      hide
-      close={close}
-    >
+    <Modal className="call-modal" title="Call details" hide close={close}>
       <div className="flex items-center gap-3.5 pr-7">
         <Avatar name={c.name} src={c.photo} size={54} />
         <div className="min-w-0">
@@ -734,7 +729,14 @@ function Details({ c, act, close }: { c: Call; act: Act; close: () => void }) {
             <div>
               {c.receipts?.length ? (
                 <>
-                  <small>Recorded · {ledger.payment}</small>
+                  <small>
+                    {c.receipts[0].testPayment
+                      ? "Razorpay (test)"
+                      : c.receipts[0].method === "Razorpay"
+                        ? "Razorpay"
+                        : "Recorded"}{" "}
+                    · {ledger.payment}
+                  </small>
                   <strong>
                     {money(ledger.net)} of {money(c.price)}
                   </strong>

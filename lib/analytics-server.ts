@@ -42,10 +42,11 @@ export async function recordVisit(
 // A missing analytics migration must never prevent a valid booking.
 export async function recordRequest(
   db: PoolClient,
-  req: Request,
+  req: Request | null,
   input: Record<string, unknown>,
   email: string,
   now: number,
+  ip = req ? address(req) : null,
 ) {
   await db.query("SAVEPOINT request_event");
   try {
@@ -61,7 +62,7 @@ export async function recordRequest(
             (visitor.success ? visitor.data : randomUUID()),
         ),
         now,
-        address(req),
+        ip,
       ],
     );
   } catch {

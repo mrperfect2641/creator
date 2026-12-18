@@ -173,7 +173,7 @@ Run `npm start` and `npm run mail:worker` as separate services under a process m
 
 Run `npm run production:check` on the server to verify connectivity and inspect the queue. The report shows messages ready to send (`due`), unattempted messages overdue by more than a minute (`stalled`), and messages that reached the retry limit (`exhausted`). If messages stall, check the worker process and confirm both services use the same database. For delivery errors, check the app and worker logs for the SMTP error code. Review exhausted jobs before replaying them. If the queue clears but mail is missing, check the sender’s delivery logs and the recipient’s spam folder.
 
-Registration does not verify that the person owns the email. Payments, refunds, video calls, outbound chat, and AI features stay in demo mode until those providers are connected.
+Registration does not verify that the person owns the email. Video calls, outbound chat and AI features stay in demo mode. Booking checkout uses Razorpay. Refunds are handled in the merchant dashboard.
 
 ## Using the app
 
@@ -213,9 +213,20 @@ For Hostinger CDN, set `ANALYTICS_IP_HEADER=x-real-ip` in the server environment
 
 To verify capture, open a published page in a signed-out browser and check the new event under **Analytics → Visitor activity → Show IPs**. Compare it with the visitor's known address. A missing-header warning checks the current dashboard request. Earlier events without a stored IP cannot be backfilled.
 
+### Razorpay booking payments
+
+1. Run `npm run db:migrate` before deploying this branch. It creates `razorpay_orders`.
+2. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in the server environment. Use a separate, randomly generated webhook secret. Use a separate database for test mode so test receipts stay out of live reports. Restart the application after changes. Missing configuration disables paid checkout.
+3. In the [Razorpay dashboard](https://dashboard.razorpay.com/), enable automatic payment capture. In the matching mode, register `https://creators.myperfectsolutions.in/api/razorpay` (or your own HTTPS origin followed by `/api/razorpay`). Subscribe to `payment.captured` with the same webhook secret. The endpoint must be reachable without a login. Keep the raw request body and signature header intact.
+4. Test a public booking using [Standard Checkout](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/). Verify the price in checkout, the payment ID in Wallet and a single pending request. Check webhook delivery before switching to live keys and a live webhook.
+
+The server creates INR orders using the saved service price multiplied by 100 for paise. It verifies the checkout or webhook signature, fetches the payment and checks capture, order, amount and currency. Both paths reconcile the same order. A captured payment creates a request for creator approval. Checkout does not reserve a time. If the service or time becomes unavailable, the payment appears as **Refund due**. Pending checkout details are cleared on settlement or removed by the worker after seven days. Monitor failed webhook deliveries and reconcile unresolved orders in the merchant dashboard.
+
+All payments go to the configured merchant account. Creator wallets are accounting records. There are no automatic transfers to creators. For declined, cancelled or expired paid requests, the merchant must issue the refund in Razorpay and record it in Wallet. Creator-entered bookings still use manual payments.
+
 ### Wallet & Earnings
 
-The wallet uses the booking records in the creator’s existing PostgreSQL workspace. No additional migration or payment credentials are required. The simulated checkout does not create payment entries. Historical bookings start with no external payment recorded.
+The wallet uses booking records in the creator’s PostgreSQL workspace. Captured Razorpay payments appear automatically with their payment IDs and cannot be voided manually. Historical bookings retain their existing entries.
 
 Open a booking in **Wallet & Earnings** and use **Record payment** or **Record refund** after money changes hands outside the app. Enter whole rupees, the date, method, payer or recipient and an optional reference. Keep account numbers and card details out of references. To correct an error, void the latest active record and re-enter it. Voided records stay in the booking history.
 

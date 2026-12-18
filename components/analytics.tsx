@@ -347,7 +347,7 @@ export function Analytics() {
                 <b>{money(sum(completed))}</b>
               </div>
               <small>
-                Completed call value at booked prices. Payments are simulated.
+                Completed call value at booked prices. See Wallet for payments and refunds.
               </small>
             </section>
           </div>

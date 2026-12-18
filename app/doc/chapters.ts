@@ -45,7 +45,7 @@ export const chapters: Chapter[] = [
           "Open **Preview booking page**. Check that the dates, times and prices are correct before copying the link.",
           "Look in **Bookings → Needs your response** for new requests. Review the details and choose **Accept** to confirm a time.",
         ],
-        note: "Checkout and the call lobby are simulated. Arrange real payments and meetings separately. The Wallet lets you record payments you’ve received.",
+        note: "Razorpay collects the listed price before a guest request appears. The call lobby is simulated. Arrange the meeting separately.",
       },
     ],
   },
@@ -193,7 +193,7 @@ export const chapters: Chapter[] = [
           "pricing",
           "Save and finish appears once you change a price or duration.",
         ],
-        note: "Your listed price is the booking fee. Guests see a demo payment and are not charged by the booking form.",
+        note: "Razorpay charges the price of the selected service in rupees. In test mode, no money changes hands.",
       },
     ],
   },
@@ -404,7 +404,7 @@ export const chapters: Chapter[] = [
     group: grow,
     title: "Wallet & earnings",
     intro:
-      "Keep a record of payments received outside the app. Recording a payment, refund or correction never transfers money.",
+      "Razorpay payments appear automatically. You can also log payments received elsewhere. Manual entries never transfer money.",
     view: "wallet",
     sections: [
       {
@@ -489,7 +489,7 @@ export const chapters: Chapter[] = [
       {
         title: "A completed call has no payment",
         steps: [
-          "Check whether you have received the money outside the app. The booking form uses a simulated payment.",
+          "Look for the Razorpay payment reference in Wallet. For payments received elsewhere, check the original payment method.",
           "Open **Wallet & Earnings** and search the booking. Review previous entries before you record anything to avoid counting one payment twice.",
         ],
       },
