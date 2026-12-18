@@ -44,7 +44,7 @@ const labels = {
   request: "Booking requested",
 };
 export type Report = {
-  ipStatus?: "active" | "disabled" | "missing";
+  ipStatus?: "active" | "disabled" | "missing" | "nonpublic" | "invalid";
   current?: Totals;
   previous?: Totals;
   from: number;
@@ -58,6 +58,7 @@ export type Report = {
     kind: keyof typeof labels;
     ts: number;
     ip: string | null;
+    city: string | null;
   }[];
   more: boolean;
 };
@@ -492,7 +493,14 @@ export function Analytics() {
                 " IP collection is disabled on this server."}
               {showIp &&
                 traffic?.ipStatus === "missing" &&
-                " The proxy supplied no valid IP for this request. Check the server’s forwarding settings."}
+                " The proxy sent no IP for this dashboard request."}
+              {showIp &&
+                traffic?.ipStatus === "nonpublic" &&
+                " This dashboard request came through with a private or reserved IP. Check proxy forwarding."}
+              {showIp &&
+                traffic?.ipStatus === "invalid" &&
+                " The proxy sent an invalid IP for this dashboard request."}
+              {showIp && " Cities are estimated from public IPs."}
             </small>
             {traffic?.events.map((e) => (
               <div className="ins-event" key={e.id}>
@@ -512,6 +520,9 @@ export function Analytics() {
                   <small>{stamp(e.ts, zone, "d MMM, h:mm:ss a")}</small>
                 </div>
                 <code>
+                  {showIp && e.ip && (
+                    <strong>{e.city || "City unavailable"}</strong>
+                  )}
                   {showIp
                     ? e.ip ||
                       (e.ts < traffic.now - 30 * 86400000

@@ -7,7 +7,7 @@ test("admin access, account activity and booking history", async ({
   const username = "audit" + Date.now(),
     email = username + "@example.org";
   const headers = {
-    "x-real-ip": "203.0.113.11",
+    "x-real-ip": "13.232.0.1",
     origin: "http://127.0.0.1:3037",
   };
   await page.setExtraHTTPHeaders({ "x-real-ip": headers["x-real-ip"] });
@@ -117,6 +117,7 @@ test("admin access, account activity and booking history", async ({
     .screenshot({ path: info.outputPath("detail.png") });
   await expect(page.locator("tbody")).not.toContainText(headers["x-real-ip"]);
   await page.getByText("Show IPs").click();
+  await expect(page.locator("tbody")).toContainText("Mumbai");
   await expect(page.locator("tbody")).toContainText(headers["x-real-ip"]);
   await page.getByRole("button", { name: "Bookings", exact: true }).click();
   await expect(page.locator("tbody")).toContainText("Sample guest");

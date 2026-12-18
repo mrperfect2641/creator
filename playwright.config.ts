@@ -20,7 +20,7 @@ export default defineConfig({
     url: "http://127.0.0.1:3037",
     env: {
       BOOKING_TEST: "1",
-      ANALYTICS_IP_HEADER: "x-real-ip",
+      ANALYTICS_IP_HEADER: "nginx",
       NODE_ENV: "development",
       SITE_URL: "https://creators.example.org",
       MASTER_ADMIN_USERNAME: "operator",

@@ -209,7 +209,16 @@ Calls use existing booking records. Completed value sums booked prices by sessio
 
 `ANALYTICS_IP_HEADER` defaults to empty. Only enable it when the application is accessible exclusively through a trusted reverse proxy that overwrites the chosen header with a single client IP. Supported values are `x-real-ip`, `cf-connecting-ip` and `x-forwarded-for`. Lists and malformed addresses are ignored. For example, a single public-facing Nginx reverse proxy directly receiving visitor connections can use `proxy_set_header X-Real-IP $remote_addr;` with `ANALYTICS_IP_HEADER=x-real-ip`. If a CDN sits in front of that proxy, verify the real client address configuration first. Update your public privacy information and consent settings for the analytics you enable.
 
+For a single public-facing Nginx proxy, use `ANALYTICS_IP_HEADER=nginx` and set both lines in the application's proxy location. Restrict Next.js to the proxy. This mode prefers X-Real-IP and accepts only the rightmost X-Forwarded-For entry if X-Real-IP is absent. Private, reserved and malformed addresses are discarded.
+
+```nginx
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $remote_addr;
+```
+
 For Hostinger CDN, set `ANALYTICS_IP_HEADER=x-real-ip` in the server environment and restart the app. [Hostinger documents the forwarded visitor address](https://www.hostinger.com/support/hostinger-cdn-visitor-ip-addresses-in-logs-and-analytics/). If you manage an intermediate Nginx proxy, restrict origin access to trusted CDN connections and ensure it preserves the CDN's verified address. Overwriting it with an unadjusted CDN peer address will group visitors under the proxy's IP.
+
+City estimates are looked up locally when IPs are revealed. Mobile networks and VPNs can appear in a different city. For production, set `GEOLITE_CITY_PATH` to the absolute path of an up-to-date GeoLite2-City.mmdb file maintained by GeoIP Update. Restart after changing the setting. Without this path the app uses a fixed June 2026 snapshot. This product includes GeoLite2 data created by MaxMind, available from [MaxMind](https://www.maxmind.com/).
 
 To verify capture, open a published page in a signed-out browser and check the new event under **Analytics → Visitor activity → Show IPs**. Compare it with the visitor's known address. A missing-header warning checks the current dashboard request. Earlier events without a stored IP cannot be backfilled.
 

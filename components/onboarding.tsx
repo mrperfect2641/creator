@@ -18,6 +18,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { Brand, Modal, Button, FieldError, Avatar } from "./ui";
+import { LandingContact } from "./landing-contact";
 import {
   useApp,
   useWorkspace,
@@ -159,6 +160,7 @@ function Landing({ open, signIn }: { open: () => void; signIn: () => void }) {
           ))}
         </div>
       </main>
+      <LandingContact />
     </div>
   );
 }

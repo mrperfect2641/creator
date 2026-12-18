@@ -1,4 +1,5 @@
-import { address, ipHeader } from "./visitor-ip";
+import { address, visitorSource } from "./visitor-ip";
+import { locateRows } from "./visitor-location";
 export { address };
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
@@ -136,20 +137,14 @@ export async function readTraffic(
     from,
     now,
     ipStatus:
-      input.showIp === true && req
-        ? !ipHeader()
-          ? "disabled"
-          : address(req)
-            ? "active"
-            : "missing"
-        : undefined,
+      input.showIp === true && req ? visitorSource(req).status : undefined,
     days,
     page,
     zone,
     current: metrics.rows.find((r) => r.current_range),
     previous: metrics.rows.find((r) => !r.current_range),
     daily: daily.rows,
-    events: recent.rows.slice(0, 10),
+    events: await locateRows(recent.rows.slice(0, 10)),
     more: recent.rows.length > 10,
   };
 }

@@ -1,8 +1,10 @@
+import { locateRows } from "./visitor-location";
 import { events, insights } from "./admin-insights";
 import { getPool } from "./auth";
 import { state, type Call } from "./model";
 import { z } from "zod";
 export const filter = z.object({
+  showIp: z.boolean().default(false),
   tab: z
     .enum(["Accounts", "Activity", "Guide", "Bookings"])
     .default("Accounts"),
@@ -53,8 +55,11 @@ export async function report(q: z.infer<typeof filter>) {
   const name = `c.email,c.username,${profile} AS name`;
   const range = (field: string) => field + " >= $3 AND " + field + " < $4";
   const recent = "a.occurred > " + (now - 180 * day);
-  const ip =
-    "CASE WHEN a.occurred > " + (now - 30 * day) + " THEN host(a.ip) END AS ip";
+  const ip = !q.showIp
+    ? "NULL::text AS ip"
+    : "CASE WHEN a.occurred > " +
+      (now - 30 * day) +
+      " THEN host(a.ip) END AS ip";
   const bookingDate = q.scheduled ? "start" : "created";
   const sql =
     q.tab === "Accounts"
@@ -102,7 +107,7 @@ export async function report(q: z.infer<typeof filter>) {
   return {
     overview,
     now,
-    rows: rows.slice(0, 20),
+    rows: await locateRows(rows.slice(0, 20)),
     more: rows.length > 20,
   };
 }

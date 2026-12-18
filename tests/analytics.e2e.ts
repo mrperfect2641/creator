@@ -17,7 +17,7 @@ test("real page visits, conversion, creator-only activity and responsive reports
   };
   await reset();
   const visitor = await browser.newPage({
-    extraHTTPHeaders: { "x-real-ip": "203.0.113.7" },
+    extraHTTPHeaders: { "x-forwarded-for": "8.8.8.8, 13.232.0.1" },
   });
   const report = async () => {
     const r = await page.request.post("/api", {
@@ -48,17 +48,21 @@ test("real page visits, conversion, creator-only activity and responsive reports
     await expect(visitor.getByText("Request sent")).toBeVisible();
     const hidden = await report();
     expect(
-      hidden.events.every((e: { ip: string | null }) => e.ip === null),
+      hidden.events.every(
+        (e: { ip: string | null; city: string | null }) =>
+          e.ip === null && e.city === null,
+      ),
     ).toBe(true);
     const revealed = await (
       await page.request.post("/api", {
         data: { action: "analytics", days: 30, showIp: true },
-        headers: { "x-real-ip": "203.0.113.80" },
+        headers: { "x-real-ip": "8.8.8.8" },
       })
     ).json();
     expect(revealed.ipStatus).toBe("active");
+    expect(revealed.events[0].city).toBe("Mumbai");
     expect(revealed.events).toHaveLength(5);
-    for (const event of revealed.events) expect(event.ip).toBe("203.0.113.7");
+    for (const event of revealed.events) expect(event.ip).toBe("13.232.0.1");
     expect((await report()).current).toMatchObject({
       views: 2,
       visitors: 1,
@@ -70,9 +74,9 @@ test("real page visits, conversion, creator-only activity and responsive reports
     });
     await page.goto("/?view=analytics");
     await expect(page.locator(".ins-convert")).toContainText("100%");
-    await expect(page.locator(".ins-log")).not.toContainText("203.0.113.7");
+    await expect(page.locator(".ins-log")).not.toContainText("13.232.0.1");
     await page.getByRole("button", { name: "Show IPs" }).click();
-    await expect(page.locator(".ins-log")).toContainText("203.0.113.7");
+    await expect(page.locator(".ins-log")).toContainText("13.232.0.1");
     await page.getByLabel("Analytics date range").selectOption("7");
     await expect(page.locator(".ins-plot button")).toHaveCount(7);
     const download = page.waitForEvent("download");

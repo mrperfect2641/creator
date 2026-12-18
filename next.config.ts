@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["nodemailer"],
+  outputFileTracingIncludes: {
+    "/api": ["./node_modules/@ip-location-db/geolite2-city-mmdb/*.mmdb"],
+    "/api/control": ["./node_modules/@ip-location-db/geolite2-city-mmdb/*.mmdb"],
+  },
   env: {
     NEXT_PUBLIC_TEST_MODE:
       process.env.NODE_ENV !== "production" && process.env.BOOKING_TEST === "1"

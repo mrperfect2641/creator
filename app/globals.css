@@ -1842,6 +1842,100 @@ blockquote {
 #how p {
   color: var(--sub);
 }
+.landing-contact {
+  background: var(--ink);
+  color: white;
+  font-style: normal;
+  padding-inline: 24px;
+}
+.contact-columns {
+  max-width: 960px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr auto;
+  gap: 32px;
+  padding-block: 44px 36px;
+  border-bottom: 1px solid #ffffff24;
+}
+.landing-contact .brand img {
+  filter: invert(1);
+}
+.contact-socials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 20px;
+}
+.contact-socials a {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: #ffffff0d;
+  border: 1px solid #ffffff2b;
+  border-radius: 50%;
+  transition: background-color 160ms, border-color 160ms, color 160ms;
+}
+.contact-socials a:is(:hover, :focus-visible) {
+  background: white;
+  border-color: white;
+  color: var(--ink);
+}
+.contact-links strong {
+  display: block;
+  margin: 4px 0 10px;
+  font-size: 15px;
+}
+.contact-links a {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 34px;
+  gap: 10px;
+  color: #e4e4e7;
+  overflow-wrap: anywhere;
+}
+.contact-links svg {
+  color: #bcbcc2;
+  flex: none;
+}
+.contact-links a:is(:hover, :focus-visible) {
+  color: white;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.landing ~ .site-credit {
+  background: var(--ink);
+  color: #bcbcc2;
+  padding-block: 10px;
+}
+.landing ~ .site-credit :is(strong, a:hover, a:focus-visible) {
+  color: white;
+}
+@media (max-width: 800px) {
+  .contact-columns {
+    grid-template-columns: 1fr auto;
+    padding-block: 32px;
+    gap: 24px;
+  }
+  .contact-columns > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 520px) {
+  .contact-columns {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+  .landing-contact :is(.brand, .contact-socials) {
+    justify-content: center;
+  }
+  .contact-links a {
+    margin-inline: auto;
+    min-height: 40px;
+  }
+}
 .scrim:has(+ .auth),
 .scrim:has(+ .profile-box),
 .scrim:has(+ .created) {

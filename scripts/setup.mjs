@@ -9,6 +9,7 @@ const env = [
   "APP_URL=http://localhost:3000",
   "SITE_URL=",
   "ANALYTICS_IP_HEADER=",
+  "GEOLITE_CITY_PATH=",
   "DATABASE_URL=" + url,
   "MASTER_ADMIN_USERNAME=admin",
   "MASTER_ADMIN_PASSWORD=" + randomBytes(32).toString("hex"),

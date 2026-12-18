@@ -82,6 +82,7 @@ export default function Console() {
         const res = await send({
           action: "report",
           ...q,
+          showIp: ips,
           from,
           to,
           zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -104,7 +105,7 @@ export default function Console() {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [q, version, login]);
+  }, [q, version, login, ips]);
   useEffect(() => {
     if (!data) return;
     const expire = () => {
@@ -503,7 +504,11 @@ export default function Console() {
                       );
                       const ip =
                         ips && r.email ? (
-                          <small>{r.ip || "IP unavailable"}</small>
+                          <small>
+                            {r.ip
+                              ? `${r.city || "City unavailable"} · ${r.ip}`
+                              : "IP unavailable"}
+                          </small>
                         ) : null;
                       const cells = accounts
                         ? [
@@ -658,9 +663,10 @@ export default function Console() {
           </div>
         </section>
         <p>
-          Activity and click counts cover up to 180 days. IPs are available for
-          up to 30 days. Earlier registrations may have no recorded date. Page
-          views include returning to a tab.
+          Activity and click counts cover up to 180 days. Cities are
+          approximate. IPs are available for up to 30 days. Earlier
+          registrations may have no recorded date. Page views include returning
+          to a tab.
         </p>
       </div>
     </main>
