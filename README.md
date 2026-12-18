@@ -209,6 +209,10 @@ Calls use existing booking records. Completed value sums booked prices by sessio
 
 `ANALYTICS_IP_HEADER` defaults to empty. Only enable it when the application is accessible exclusively through a trusted reverse proxy that overwrites the chosen header with a single client IP. Supported values are `x-real-ip`, `cf-connecting-ip` and `x-forwarded-for`. Lists and malformed addresses are ignored. For example, a single public-facing Nginx reverse proxy directly receiving visitor connections can use `proxy_set_header X-Real-IP $remote_addr;` with `ANALYTICS_IP_HEADER=x-real-ip`. If a CDN sits in front of that proxy, verify the real client address configuration first. Update your public privacy information and consent settings for the analytics you enable.
 
+For Hostinger CDN, set `ANALYTICS_IP_HEADER=x-real-ip` in the server environment and restart the app. [Hostinger documents the forwarded visitor address](https://www.hostinger.com/support/hostinger-cdn-visitor-ip-addresses-in-logs-and-analytics/). If you manage an intermediate Nginx proxy, restrict origin access to trusted CDN connections and ensure it preserves the CDN's verified address. Overwriting it with an unadjusted CDN peer address will group visitors under the proxy's IP.
+
+To verify capture, open a published page in a signed-out browser and check the new event under **Analytics → Visitor activity → Show IPs**. Compare it with the visitor's known address. A missing-header warning checks the current dashboard request. Earlier events without a stored IP cannot be backfilled.
+
 ### Wallet & Earnings
 
 The wallet uses the booking records in the creator’s existing PostgreSQL workspace. No additional migration or payment credentials are required. The simulated checkout does not create payment entries. Historical bookings start with no external payment recorded.

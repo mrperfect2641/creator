@@ -1,24 +1,12 @@
-import { isIP } from "node:net";
+import { address, ipHeader } from "./visitor-ip";
+export { address };
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { digest } from "./auth";
-import { testing } from "./database.mjs";
 import { dateKey, local, at } from "./model";
 import { subDays } from "date-fns";
 
-export function address(req: Request) {
-  const key = testing
-    ? "x-real-ip"
-    : process.env.ANALYTICS_IP_HEADER?.trim().toLowerCase();
-  if (
-    !key ||
-    !["x-real-ip", "cf-connecting-ip", "x-forwarded-for"].includes(key)
-  )
-    return null;
-  const ip = req.headers.get(key)?.trim();
-  return ip && !ip.includes("%") && isIP(ip) ? ip : null;
-}
 export async function recordVisit(
   db: PoolClient,
   req: Request,
@@ -90,6 +78,7 @@ export async function readTraffic(
   email: string,
   zone: string,
   input: Record<string, unknown>,
+  req?: Request,
 ) {
   const days = z
     .union([z.literal(7), z.literal(30), z.literal(90)])
@@ -146,6 +135,14 @@ export async function readTraffic(
   return {
     from,
     now,
+    ipStatus:
+      input.showIp === true && req
+        ? !ipHeader()
+          ? "disabled"
+          : address(req)
+            ? "active"
+            : "missing"
+        : undefined,
     days,
     page,
     zone,

@@ -268,7 +268,7 @@ async function processAction(
       "SELECT data->'config'->>'zone' AS zone FROM creators WHERE email=$1",
       [session.email],
     );
-    return json(await readTraffic(db, session.email, creator.zone, input));
+    return json(await readTraffic(db, session.email, creator.zone, input, req));
   }
   if (action === "username") {
     check(session, "Sign in first.");

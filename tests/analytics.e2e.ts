@@ -46,6 +46,19 @@ test("real page visits, conversion, creator-only activity and responsive reports
     await visitor.getByLabel("Email").fill("analytics@example.org");
     await visitor.getByRole("button", { name: "Request call" }).click();
     await expect(visitor.getByText("Request sent")).toBeVisible();
+    const hidden = await report();
+    expect(
+      hidden.events.every((e: { ip: string | null }) => e.ip === null),
+    ).toBe(true);
+    const revealed = await (
+      await page.request.post("/api", {
+        data: { action: "analytics", days: 30, showIp: true },
+        headers: { "x-real-ip": "203.0.113.80" },
+      })
+    ).json();
+    expect(revealed.ipStatus).toBe("active");
+    expect(revealed.events).toHaveLength(5);
+    for (const event of revealed.events) expect(event.ip).toBe("203.0.113.7");
     expect((await report()).current).toMatchObject({
       views: 2,
       visitors: 1,

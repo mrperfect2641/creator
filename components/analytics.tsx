@@ -44,6 +44,7 @@ const labels = {
   request: "Booking requested",
 };
 export type Report = {
+  ipStatus?: "active" | "disabled" | "missing";
   current?: Totals;
   previous?: Totals;
   from: number;
@@ -484,8 +485,14 @@ export function Analytics() {
         ) : (
           <>
             <small>
-              Unique visitors are estimated by browser. IPs appear for up to 30
-              days when a trusted proxy supplies them.
+              Unique visitors are estimated by browser. IPs are kept for 30
+              days.
+              {showIp &&
+                traffic?.ipStatus === "disabled" &&
+                " IP collection is disabled on this server."}
+              {showIp &&
+                traffic?.ipStatus === "missing" &&
+                " The proxy supplied no valid IP for this request. Check the server’s forwarding settings."}
             </small>
             {traffic?.events.map((e) => (
               <div className="ins-event" key={e.id}>
@@ -505,7 +512,12 @@ export function Analytics() {
                   <small>{stamp(e.ts, zone, "d MMM, h:mm:ss a")}</small>
                 </div>
                 <code>
-                  {showIp ? e.ip || "IP unavailable" : "•••.•••.•••.•••"}
+                  {showIp
+                    ? e.ip ||
+                      (e.ts < traffic.now - 30 * 86400000
+                        ? "Expired"
+                        : "Not recorded")
+                    : "•••.•••.•••.•••"}
                 </code>
               </div>
             ))}
