@@ -628,10 +628,11 @@ function Auth({
               )}
               {step === "sent" && (
                 <>
-                  <h2>Check your inbox</h2>
+                  <h2>Reset request received</h2>
                   <p>
-                    If this email is registered, you’ll receive a password reset
-                    link. Use the latest link within 15 minutes.
+                    If this address is registered, check your inbox and spam
+                    folder. Delivery may take a few minutes. Only the latest
+                    link works, and it expires 15 minutes after your request.
                   </p>
                   <Button onClick={() => next("login")}>Back to log in</Button>
                   <Button

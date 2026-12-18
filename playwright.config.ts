@@ -21,6 +21,7 @@ export default defineConfig({
     env: {
       BOOKING_TEST: "1",
       NODE_ENV: "development",
+      SITE_URL: "https://creators.example.org",
       MASTER_ADMIN_USERNAME: "operator",
       MASTER_ADMIN_PASSWORD: password,
       GOOGLE_CLIENT_ID: "local-test",

@@ -169,7 +169,9 @@ npm test
 npm run build
 ```
 
-Run `npm start` and `npm run mail:worker` under a process manager so both restart on failure. The worker sends welcome, password reset, password change, and creator booking emails. It retries up to six times. Check `mail_queue` for rows with `attempts >= 6` before replaying them. A crash can send the same message twice. Expired reset jobs are discarded.
+Run `npm start` and `npm run mail:worker` as separate services under a process manager so both restart on failure. Give both services the same database, mail settings and reset secret. After committing a request, the app schedules immediate delivery of its new messages. The worker handles pending messages and retries, up to six total attempts per message. Starting it also processes any existing backlog. Expired reset jobs are discarded. A crash after SMTP acceptance can cause a duplicate.
+
+Run `npm run production:check` on the server to verify connectivity and inspect the queue. The report shows messages ready to send (`due`), unattempted messages overdue by more than a minute (`stalled`), and messages that reached the retry limit (`exhausted`). If messages stall, check the worker process and confirm both services use the same database. For delivery errors, check the app and worker logs for the SMTP error code. Review exhausted jobs before replaying them. If the queue clears but mail is missing, check the sender’s delivery logs and the recipient’s spam folder.
 
 Registration does not verify that the person owns the email. Payments, refunds, video calls, outbound chat, and AI features stay in demo mode until those providers are connected.
 

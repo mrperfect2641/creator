@@ -3,7 +3,7 @@ import { randomBytes, createHmac } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { origin, validate } from "./database.mjs";
-import { digest, getPool, session, welcome } from "./auth";
+import { digest, dispatchMail, getPool, session, welcome } from "./auth";
 import { recordActivity } from "./activity-server";
 import { newWorkspace } from "./model";
 
@@ -127,6 +127,7 @@ export async function finishGoogle(req: NextRequest) {
       return fail("unverified");
     const email = z.email().max(200).parse(claims.email).toLowerCase();
     const db = await getPool().connect();
+    const jobs: string[] = [];
     try {
       await db.query("BEGIN");
       await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [email]);
@@ -163,7 +164,7 @@ export async function finishGoogle(req: NextRequest) {
           "INSERT INTO creators(email,password,data,registered_at,signup_method) VALUES($1,'',$2,$3,'Google')",
           [email, newWorkspace(), Date.now()],
         );
-        await welcome(db, email);
+        jobs.push(await welcome(db, email));
       }
       if (!linked.length)
         await db.query(
@@ -189,6 +190,7 @@ export async function finishGoogle(req: NextRequest) {
         ),
       );
       await db.query("COMMIT");
+      await dispatchMail(jobs);
       return response;
     } catch (error) {
       await db.query("ROLLBACK");

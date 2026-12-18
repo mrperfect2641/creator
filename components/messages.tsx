@@ -264,7 +264,7 @@ export function Messages() {
       });
       toast.success(
         canEmail
-          ? "Email sent to " + c.handle
+          ? "Email queued for " + c.handle
           : "Saved here. This booking has no email address.",
       );
       update("");

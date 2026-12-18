@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
+  serverExternalPackages: ["nodemailer"],
   env: {
     NEXT_PUBLIC_TEST_MODE:
       process.env.NODE_ENV !== "production" && process.env.BOOKING_TEST === "1"

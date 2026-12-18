@@ -43,21 +43,6 @@ test("SMTP reset link changes password once and revokes sessions", async ({
   await new Promise<void>((resolve) =>
     server.listen(2527, "127.0.0.1", resolve),
   );
-  const worker = spawn(
-    process.execPath,
-    ["--env-file=.env", "scripts/mail.mjs"],
-    {
-      windowsHide: true,
-      env: {
-        ...process.env,
-        BOOKING_TEST: "1",
-        NODE_ENV: "test",
-        APP_URL: "http://localhost:3000",
-        SITE_URL: publicSite + "/",
-      },
-      stdio: "inherit",
-    },
-  );
   try {
     expect((await post("register", { email, password })).ok()).toBeTruthy();
     await expect
@@ -85,7 +70,7 @@ test("SMTP reset link changes password once and revokes sessions", async ({
     );
     await button("Forgot password?").click();
     await button("Send reset link").click();
-    await expect(page.getByText("Check your inbox")).toBeVisible();
+    await expect(page.getByText("Reset request received")).toBeVisible();
     await expect.poll(() => !!url, { timeout: 30000 }).toBeTruthy();
     expect(new URL(url).origin).toBe(publicSite);
     const first = url;
@@ -115,7 +100,72 @@ test("SMTP reset link changes password once and revokes sessions", async ({
       .poll(() => mail.some((raw) => raw.includes("Your password was changed")))
       .toBe(true);
   } finally {
-    worker.kill();
+    server.close();
+  }
+});
+
+test("worker recovers a rejected welcome email", async ({ request }) => {
+  const email = "retry" + Date.now() + "@example.org";
+  let rejected = false;
+  let delivered = 0;
+  const server = new SMTPServer({
+    disabledCommands: ["AUTH", "STARTTLS"],
+    authOptional: true,
+    disableReverseLookup: true,
+    onData(stream: Readable, _session: unknown, done: (error?: Error) => void) {
+      let raw = "";
+      stream.on("data", (chunk) => (raw += chunk));
+      stream.on("end", () => {
+        if (raw.includes(email)) {
+          if (!rejected) {
+            rejected = true;
+            return done(
+              Object.assign(new Error("Temporary failure"), {
+                responseCode: 451,
+              }),
+            );
+          }
+          delivered++;
+        }
+        done();
+      });
+    },
+  });
+  await new Promise<void>((resolve) =>
+    server.listen(2527, "127.0.0.1", resolve),
+  );
+  try {
+    expect(
+      (
+        await request.post("/api", {
+          data: { action: "register", email, password: "Start!123" },
+        })
+      ).ok(),
+    ).toBeTruthy();
+    await expect.poll(() => rejected).toBe(true);
+    const publicSite = "https://creators.example.org";
+    const worker = spawn(
+      process.execPath,
+      ["--env-file=.env", "scripts/mail.mjs"],
+      {
+        windowsHide: true,
+        env: {
+          ...process.env,
+          BOOKING_TEST: "1",
+          NODE_ENV: "test",
+          APP_URL: "http://localhost:3000",
+          SITE_URL: publicSite + "/",
+        },
+        stdio: "inherit",
+      },
+    );
+
+    try {
+      await expect.poll(() => delivered, { timeout: 30000 }).toBe(1);
+    } finally {
+      worker.kill();
+    }
+  } finally {
     server.close();
   }
 });

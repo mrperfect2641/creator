@@ -4,7 +4,13 @@ import {
   recordVisit,
   recordRequest,
 } from "@/lib/analytics-server";
-import { digest, getPool, session as issueSession, welcome } from "@/lib/auth";
+import {
+  digest,
+  dispatchMail,
+  getPool,
+  session as issueSession,
+  welcome,
+} from "@/lib/auth";
 import { recordActivity, recordGuide } from "@/lib/activity-server";
 import { testing, validate, origin, emailOrigin } from "@/lib/database.mjs";
 import type { PoolClient } from "pg";
@@ -53,6 +59,7 @@ async function processAction(
   req: NextRequest,
   input: Record<string, unknown>,
   db: PoolClient,
+  jobs: string[],
 ) {
   const now = Date.now(),
     action = z.string().parse(input.action);
@@ -78,10 +85,12 @@ async function processAction(
     body: string,
     reset: string | null = null,
   ) {
+    const job = randomUUID();
     await db.query(
       "INSERT INTO mail_queue(id,recipient,subject,body,reset_id) VALUES($1,$2,$3,$4,$5)",
-      [randomUUID(), recipient, subject, body, reset],
+      [job, recipient, subject, body, reset],
     );
+    jobs.push(job);
   }
   async function login(email: string) {
     await recordActivity(db, req, email, action);
@@ -205,7 +214,7 @@ async function processAction(
         "INSERT INTO creators(email,password,username,data,registered_at,signup_method) VALUES($1,$2,NULL,$3,$4,'Email')",
         [email, password, newWorkspace(), now],
       );
-      await welcome(db, email);
+      jobs.push(await welcome(db, email));
     } else {
       check(action === "login", "Invalid action.");
       const row = await byEmail(email, true);
@@ -710,8 +719,10 @@ export async function POST(req: NextRequest) {
       }
     }
     await db.query("BEGIN");
-    const result = await processAction(req, input, db);
+    const jobs: string[] = [];
+    const result = await processAction(req, input, db, jobs);
     await db.query("COMMIT");
+    await dispatchMail(jobs);
     return result;
   } catch (e) {
     if (db)

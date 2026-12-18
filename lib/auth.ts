@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { createMailer, deliver, mailError } from "./mail.mjs";
 import type { PoolClient, Pool } from "pg";
 import { createPool, origin, emailOrigin } from "./database.mjs";
 const globals = globalThis as typeof globalThis & { bookingPool?: Pool };
@@ -30,10 +31,11 @@ export async function session(
   return response;
 }
 export async function welcome(db: PoolClient, email: string) {
+  const id = randomUUID();
   await db.query(
     "INSERT INTO mail_queue(id,recipient,subject,body) VALUES($1,$2,$3,$4)",
     [
-      randomUUID(),
+      id,
       email,
       "Welcome to Creators.app",
       "Welcome to Creators.app!\n\nYour account is ready. Set up your profile, choose your call prices and publish your availability.\n\nOpen your workspace: " +
@@ -41,4 +43,28 @@ export async function welcome(db: PoolClient, email: string) {
         "\n\nIf you didn’t create this account, please contact support.",
     ],
   );
+  return id;
+}
+
+// Schedule only committed messages. Keep SMTP latency out of reset responses.
+export async function dispatchMail(ids: string[]) {
+  if (!ids.length) return;
+  const send = async () => {
+    try {
+      const mailer = createMailer();
+      try {
+        for (const id of ids) await deliver(getPool(), mailer, id);
+      } finally {
+        mailer.transport.close();
+      }
+    } catch (error) {
+      console.error("Mail pending worker delivery", mailError(error));
+    }
+  };
+  try {
+    after(send);
+  } catch {
+    // Outside a Next request lifecycle, finish delivery before returning.
+    await send();
+  }
 }
