@@ -79,14 +79,32 @@ export async function pay(page: Page, rupees: number) {
     await page.route("https://checkout.razorpay.com/v1/checkout.js", (route) =>
       route.fulfill({
         contentType: "application/javascript",
-        body: `window.Razorpay=class {constructor(options){this.options=options} open(){this.options.handler(${JSON.stringify(proof)})}}`,
+        body: `window.Razorpay=class {
+          constructor(options){this.options=options}
+          open(){
+            const {description,prefill,amount,currency,handler}=this.options;
+            const modal=document.createElement("dialog");
+            modal.textContent=[description,prefill.name,prefill.email,amount,currency].join(" ");
+            const pay=document.createElement("button");
+            pay.textContent="Complete test payment";
+            pay.onclick=()=>{modal.close();handler(${JSON.stringify(proof)})};
+            modal.append(pay);
+            document.body.append(modal);
+            modal.showModal();
+          }
+        }`,
       }),
     );
     await page
-      .getByRole("button", {
-        name: "Pay ₹" + rupees.toLocaleString("en-IN") + " & request call",
-      })
+      .getByRole("button", { name: "Request call", exact: true })
       .click();
+    const popup = page.getByRole("dialog");
+    await expect(popup).toContainText("Video call · 30 min");
+    await expect(popup).toContainText(
+      "Guest Roy test@example.org " + rupees * 100 + " INR",
+    );
+    await expect(page.getByText("Request sent")).toHaveCount(0);
+    await popup.getByRole("button", { name: "Complete test payment" }).click();
     await expect(page.getByText("Request sent")).toBeVisible();
     expect(verifiedByWebhook).toBe(true);
     expect(amount).toBe(rupees * 100);

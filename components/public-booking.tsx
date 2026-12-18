@@ -312,13 +312,17 @@ export default function PublicBooking({ username }: { username: string }) {
                         type: service.type,
                       });
                       if (w.checkout !== "demo") {
+                        if (
+                          !order.orderId ||
+                          !order.key ||
+                          order.amount !== service.price * 100
+                        )
+                          throw Error(
+                            "The checkout details changed. Refresh and select your service again.",
+                          );
                         payment = await openCheckout(
                           order,
-                          service.type +
-                            " call · " +
-                            service.duration +
-                            " min with @" +
-                            username,
+                          `${service.type} call · ${service.duration} min with @${username} · ${stamp(start, zone, "d MMM, h:mm a")} (${zone})`,
                           p.color,
                           data.name,
                           data.handle,
@@ -384,16 +388,29 @@ export default function PublicBooking({ username }: { username: string }) {
                     />
                   </label>
                 </fieldset>
-                <p className="info">
-                  {w.checkout === "disabled"
-                    ? "Online payments are unavailable. Please contact the creator."
-                    : w.checkout === "demo"
-                      ? "Demo payment only."
-                      : w.checkout === "test"
-                        ? "Razorpay test mode. No real money will be charged."
-                        : "Pay securely with Razorpay. The creator must approve your request after payment."}{" "}
+                <div className="info">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-base font-semibold text-neutral-900">
+                    <span className="flex items-center gap-2">
+                      {service.type === "Video" ? (
+                        <Video size={17} />
+                      ) : (
+                        <Phone size={17} />
+                      )}
+                      {service.type} call · {service.duration} min
+                    </span>
+                    <span>{money(service.price)}</span>
+                  </div>
+                  {proof
+                    ? "Check your payment status below. You won’t be charged again."
+                    : w.checkout === "disabled"
+                      ? "Online payments are unavailable. Please contact the creator."
+                      : w.checkout === "demo"
+                        ? "Demo payment only."
+                        : w.checkout === "test"
+                          ? "Request call opens Razorpay in test mode. No money will be charged."
+                          : "Request call opens Razorpay. Pay the amount shown to send your request for approval."}{" "}
                   The creator can see your name, email and message.
-                </p>
+                </div>
                 <FieldError>{error}</FieldError>
                 <Button
                   type="submit"
@@ -401,11 +418,7 @@ export default function PublicBooking({ username }: { username: string }) {
                   busy={isSubmitting}
                   disabled={w.checkout === "disabled" || isSubmitting}
                 >
-                  {proof
-                    ? "Check payment status"
-                    : w.checkout === "demo"
-                      ? "Request call"
-                      : "Pay " + money(service.price) + " & request call"}
+                  {proof ? "Check payment status" : "Request call"}
                   <ArrowRight />
                 </Button>
               </form>
