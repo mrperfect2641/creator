@@ -1954,6 +1954,14 @@ blockquote {
 .auth {
   width: min(480px, calc(100vw - 28px));
 }
+.auth-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.auth-switch .btn {
+  width: 100%;
+}
 .created {
   width: min(420px, calc(100vw - 28px));
   padding: 0;

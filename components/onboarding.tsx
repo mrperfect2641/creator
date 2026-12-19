@@ -241,7 +241,8 @@ function Auth({
     [error, setError] = useState(initialError),
     [code, setCode] = useState(""),
     [resend, setResend] = useState(0),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [signingIn, setSigningIn] = useState(login);
   const { mutate, go, now } = useApp();
   const wait = Math.max(0, Math.ceil((resend - now) / 1000));
   function next(s: Step) {
@@ -264,7 +265,7 @@ function Auth({
         const issue = emailIssue(email);
         if (issue) throw Error(issue);
         setEmail(email.trim());
-        next(login ? "login" : "create");
+        next(signingIn ? "login" : "create");
       } else if (step === "mobile") {
         if (mobile.length !== 10)
           throw Error("Enter a 10-digit mobile number.");
@@ -333,7 +334,7 @@ function Auth({
                 <img src="/icon.svg" width={46} alt="" />
                 <h2>Welcome to Creators.app</h2>
                 <p>
-                  {login
+                  {signingIn
                     ? "Sign in to your creator account."
                     : "Create your account."}
                 </p>
@@ -412,7 +413,7 @@ function Auth({
                       setBusy(true);
                       setError("");
                       try {
-                        await openGoogle(login ? "signin" : "signup");
+                        await openGoogle(signingIn ? "signin" : "signup");
                       } catch (err) {
                         setError((err as Error).message);
                       } finally {
@@ -444,7 +445,7 @@ function Auth({
                         d="M12 5.38c1.62 0 3.06.56 4.2 1.64l3.15-3.15C17.45 2.1 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06L5.84 9.9C6.71 7.3 9.14 5.38 12 5.38z"
                       />
                     </svg>
-                    {login ? "Sign in with Google" : "Sign up with Google"}
+                    {signingIn ? "Sign in with Google" : "Sign up with Google"}
                   </Button>
                 </div>
               )}
@@ -533,13 +534,31 @@ function Auth({
                     <small>{rules}</small>
                   )}
                   <FieldError>{error}</FieldError>
-                  <Button type="submit" disabled={!password} busy={busy}>
-                    {step === "login"
-                      ? "Log in"
-                      : step === "create"
-                        ? "Create account"
-                        : "Save password"}
-                  </Button>
+                  {step === "create" &&
+                  error ===
+                    "This email or username is already in use. Try signing in." ? (
+                    <div className="auth-switch">
+                      <Button variant="outline" onClick={() => next("email")}>
+                        Edit email
+                      </Button>
+                      <Button
+                        onClick={() => {
+                          setSigningIn(true);
+                          next("login");
+                        }}
+                      >
+                        Sign in
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button type="submit" disabled={!password} busy={busy}>
+                      {step === "login"
+                        ? "Log in"
+                        : step === "create"
+                          ? "Create account"
+                          : "Save password"}
+                    </Button>
+                  )}
                 </>
               )}
               {step === "otp" && (
