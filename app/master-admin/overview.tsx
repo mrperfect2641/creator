@@ -34,6 +34,33 @@ function dayName(date: string) {
   });
 }
 const number = (value: number) => value.toLocaleString("en-IN");
+export function periodCopy(days: number, ago: number) {
+  const today = days === 1 && !ago;
+  const yesterday = !!ago;
+  return {
+    short: yesterday ? "Yesterday" : today ? "Today" : "Last " + days + " days",
+    across: yesterday
+      ? "Across yesterday"
+      : today
+        ? "Across today"
+        : "Across the last " + days + " days",
+    newer: yesterday
+      ? "new yesterday"
+      : today
+        ? "new today"
+        : "new in " + days + " days",
+    compare: yesterday
+      ? "vs the day before"
+      : today
+        ? "vs yesterday"
+        : "vs previous " + days + " days",
+    events: yesterday
+      ? "Events yesterday"
+      : today
+        ? "Events today"
+        : "Events in the last " + days + " days",
+  };
+}
 const amount = (value: number, label: string) =>
   number(value) + " " + label + (value === 1 ? "" : "s");
 function delta(value: number, previous: number) {
@@ -55,6 +82,7 @@ export function OverviewPanel({
     before,
     daily,
     days,
+    ago,
     top,
     guide,
     email,
@@ -70,6 +98,7 @@ export function OverviewPanel({
   const key = docs ? "docs" : clicks ? "clicks" : "views";
   const kind =
     metric === "clicks" ? "Click" : metric === "actions" ? "Action" : "Page";
+  const period = periodCopy(days, ago);
   return (
     <>
       <div className="opsmetrics">
@@ -78,13 +107,13 @@ export function OverviewPanel({
             ? {
                 label: "Days active",
                 value: daily.filter((d) => d.active).length,
-                info: "Across the last " + days + " days",
+                info: period.across,
                 Icon: Users,
               }
             : {
                 label: "Registered creators",
                 value: s.accounts,
-                info: number(s.signups) + " new in " + days + " days",
+                info: number(s.signups) + " " + period.newer,
                 Icon: Users,
               },
           {
@@ -140,7 +169,7 @@ export function OverviewPanel({
           <div className="op-total">
             <b>{number(t[metric])}</b>
             <small>
-              {delta(t[metric], before[metric])} vs previous {days} days
+              {delta(t[metric], before[metric])} {period.compare}
             </small>
           </div>
           <div className="op-graph" onMouseLeave={() => setHover(null)}>
@@ -231,7 +260,7 @@ export function OverviewPanel({
           </div>
           <small>
             {docs ? "Chapter views" : clicks ? "Control clicks" : "Page views"}{" "}
-            · Last {days} days
+            · {period.short}
           </small>
           <div className="op-ranking">
             {list.length ? (

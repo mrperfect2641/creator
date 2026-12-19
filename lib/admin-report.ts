@@ -8,7 +8,10 @@ export const filter = z.object({
   tab: z
     .enum(["Accounts", "Activity", "Guide", "Bookings"])
     .default("Accounts"),
-  days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(7),
+  days: z
+    .union([z.literal(1), z.literal(7), z.literal(30), z.literal(90)])
+    .default(7),
+  ago: z.union([z.literal(0), z.literal(1)]).default(0),
   zone: z
     .string()
     .max(80)
@@ -38,7 +41,13 @@ export async function report(q: z.infer<typeof filter>) {
   const pool = getPool(),
     now = Date.now(),
     day = 86400000;
-  const overview = await insights(now, q.days, q.zone, q.email);
+  const overview = await insights(
+    now,
+    q.ago ? 1 : q.days,
+    q.zone,
+    q.email,
+    q.ago,
+  );
   const activity = q.tab === "Activity" || q.tab === "Guide";
   const profile =
     "concat_ws(' ',c.data#>>'{profile,first}',c.data#>>'{profile,last}')";
@@ -48,7 +57,7 @@ export async function report(q: z.infer<typeof filter>) {
     q.email,
     q.search.trim().replace(/^@/, ""),
     activity && q.from === 0 ? overview.start : q.from,
-    q.to,
+    activity && q.from === 0 && q.to >= 8640000000000000 ? overview.end : q.to,
     q.offset,
   ];
   const limit = " LIMIT 21 OFFSET $5";

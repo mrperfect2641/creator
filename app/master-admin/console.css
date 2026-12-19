@@ -286,6 +286,7 @@
   background: #eaeaf2;
   border-radius: 11px;
   gap: 3px;
+  flex-wrap: wrap;
 }
 .op-period button {
   font-size: 13px;

@@ -16,7 +16,7 @@ import {
 import { Brand, Button } from "@/components/ui";
 import type { Report } from "@/lib/admin-report";
 import "./console.css";
-import { OverviewPanel, type Drill } from "./overview";
+import { OverviewPanel, periodCopy, type Drill } from "./overview";
 import { chapters } from "@/app/doc/chapters";
 
 const tabs = ["Accounts", "Activity", "Guide", "Bookings"] as const;
@@ -28,6 +28,7 @@ const initial = {
   date: "",
   scheduled: false,
   days: 7,
+  ago: 0,
   chapter: "",
   audience: "All",
   page: "",
@@ -182,7 +183,7 @@ export default function Console() {
   const { overview, rows, more } = data;
   const guide = q.tab === "Guide";
   function drill(next: Drill) {
-    change({ ...initial, days: q.days, email: q.email, ...next });
+    change({ ...initial, days: q.days, ago: q.ago, email: q.email, ...next });
     document.querySelector(".opslist")?.scrollIntoView({ block: "start" });
   }
   const filtered = !!(
@@ -287,13 +288,21 @@ export default function Console() {
             </p>
           </div>
           <div className="op-period">
-            {[7, 30, 90].map((days) => (
+            {(
+              [
+                ["Today", 1, 0],
+                ["Yesterday", 1, 1],
+                ["7 days", 7, 0],
+                ["30 days", 30, 0],
+                ["90 days", 90, 0],
+              ] as const
+            ).map(([label, days, ago]) => (
               <button
-                key={days}
-                aria-pressed={days === q.days}
-                onClick={() => change({ days, date: "" })}
+                key={label}
+                aria-pressed={days === q.days && ago === q.ago}
+                onClick={() => change({ days, ago, date: "" })}
               >
-                {days} days
+                {label}
               </button>
             ))}
           </div>
@@ -340,7 +349,7 @@ export default function Console() {
                 <strong>{overview.totals.checks}</strong> Steps checked
               </div>
               <small>
-                Last {overview.days} days ·{" "}
+                {periodCopy(overview.days, overview.ago).short} ·{" "}
                 {overview.email ? "Selected creator" : "All readers"} · Guest
                 sessions are counted per browser tab.
               </small>
@@ -446,7 +455,9 @@ export default function Console() {
             {filtered && (
               <Button
                 variant="ghost"
-                onClick={() => setQ({ ...initial, tab: q.tab, days: q.days })}
+                onClick={() =>
+                  setQ({ ...initial, tab: q.tab, days: q.days, ago: q.ago })
+                }
               >
                 Clear filters
               </Button>
@@ -460,7 +471,7 @@ export default function Console() {
                 {events
                   ? (q.date
                       ? "Events on " + q.date
-                      : "Events in the last " + q.days + " days") +
+                      : periodCopy(q.days, q.ago).events) +
                     (focused ? " · Repeat views grouped within 5 minutes" : "")
                   : q.date
                     ? dateLabel + " · " + q.date

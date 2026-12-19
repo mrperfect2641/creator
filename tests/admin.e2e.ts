@@ -88,6 +88,12 @@ test("admin access, account activity and booking history", async ({
   const { overview } = await (await report()).json();
   expect(overview.totals.readers).toBeGreaterThan(0);
   expect(overview.totals.guests).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Today" }).click();
+  await expect(page.locator(".op-graph button")).toHaveCount(1);
+  await expect(page.getByText("vs yesterday")).toBeVisible();
+  await page.getByRole("button", { name: "Yesterday" }).click();
+  await expect(page.locator(".op-graph button")).toHaveCount(1);
+  await expect(page.getByText("vs the day before")).toBeVisible();
   await page.getByRole("button", { name: "30 days" }).click();
   await expect(page.locator(".op-graph button")).toHaveCount(30);
   await page.getByLabel("Rank by").selectOption("clicks");
